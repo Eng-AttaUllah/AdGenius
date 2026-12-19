@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# Environment files — never commit real keys
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env.local
+frontend/.env.*.local
+
+# Runtime data: uploads, generated ads, SQLite database
+storage/uploads/
+storage/generated/
+storage/projects/
+storage/*.db
+storage/*.db-*
+storage/*.sqlite*
+backend/storage/
+
+# Logs / OS / editor files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

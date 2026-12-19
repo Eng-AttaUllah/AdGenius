@@ -1,0 +1,219 @@
+export type Strategy = {
+  marketing_objective: string;
+  target_audience: string[];
+  main_message: string;
+  visual_direction: string;
+  headline_direction: string;
+  cta_recommendation: string;
+  recommended_ad_types: string[];
+  rationale: string;
+};
+
+export type BusinessProfile = {
+  id: string;
+  project_id: string;
+  business_name: string;
+  category: string;
+  description: string;
+  products: string[];
+  services: string[];
+  target_audience: string[];
+  brand_colors: string[];
+  unique_selling_points: string[];
+  brand_tone: string;
+  marketing_opportunities: string[];
+  suggested_advertising_strategy: string;
+  brand_identity: Record<string, unknown>;
+  strategy: Partial<Strategy> & Record<string, unknown>;
+  source_notes: Record<string, unknown>;
+  updated_at: string;
+};
+
+export type Asset = {
+  id: string;
+  kind: "logo" | "product" | "other" | string;
+  original_name: string;
+  url: string;
+  content_type: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+};
+
+export type AdCopy = {
+  headline: string;
+  secondary_headline: string;
+  description: string;
+  tagline: string;
+  cta: string;
+  caption: string;
+  hashtags: string[];
+};
+
+export type AdSettings = {
+  layout: string;
+  background_mode: string;
+  background_color: string;
+  background_color_2: string;
+  text_color: string;
+  accent_color: string;
+  overlay_opacity: number;
+  font_family: string;
+  font_scale: number;
+  logo_position: string;
+  logo_scale: number;
+  image_position: string;
+};
+
+export type Ad = {
+  id: string;
+  project_id: string;
+  title: string;
+  ad_type: string;
+  platform: string;
+  width: number;
+  height: number;
+  visual_style: string;
+  marketing_objective: string;
+  target_audience: string;
+  language: string;
+  status: "queued" | "generating_background" | "composing" | "completed" | "failed" | string;
+  progress: number;
+  status_message: string;
+  error: string | null;
+  copy: AdCopy;
+  settings: AdSettings;
+  image_url: string | null;
+  background_url: string | null;
+  download_url: string;
+  is_saved: boolean;
+  versions_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AdVersion = {
+  id: string;
+  version_number: number;
+  copy: Partial<AdCopy> & Record<string, unknown>;
+  settings: Partial<AdSettings> & Record<string, unknown>;
+  image_url: string | null;
+  note: string;
+  created_at: string;
+};
+
+export type ProjectSummary = {
+  id: string;
+  name: string;
+  source: "url" | "manual" | string;
+  website_url: string | null;
+  status: string;
+  error: string | null;
+  business_name: string | null;
+  category: string | null;
+  ad_count: number;
+  completed_ads: number;
+  thumbnail_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProjectDetail = ProjectSummary & {
+  profile: BusinessProfile | null;
+  assets: Asset[];
+  ads: Ad[];
+  analysis_notes: Record<string, unknown>;
+};
+
+export type AnalysisResponse = {
+  project_id: string;
+  profile: BusinessProfile;
+  message: string;
+  warning: string | null;
+};
+
+export type HealthStatus = {
+  status: string;
+  app: string;
+  version: string;
+  ai_configured: boolean;
+  text_model: string;
+  image_model: string;
+  message: string;
+};
+
+export type UploadResponse = {
+  assets: Asset[];
+  message: string;
+};
+
+export type AdGeneratePayload = {
+  project_id: string;
+  ad_type: string;
+  platform: string;
+  width: number;
+  height: number;
+  visual_style: string;
+  marketing_objective: string;
+  target_audience: string;
+  language: string;
+  number_of_variations: number;
+};
+
+export type CreateProfilePayload = {
+  project_id?: string;
+  business_name: string;
+  category: string;
+  description: string;
+  products: string[];
+  services: string[];
+  target_audience: string[];
+  brand_colors: string[];
+  unique_selling_points: string[];
+  brand_tone: string;
+  marketing_details: string;
+  asset_ids: string[];
+};
+
+export type UpdateProfilePayload = {
+  project_id: string;
+  business_name?: string;
+  category?: string;
+  description?: string;
+  products?: string[];
+  services?: string[];
+  target_audience?: string[];
+  brand_colors?: string[];
+  unique_selling_points?: string[];
+  brand_tone?: string;
+  marketing_opportunities?: string[];
+  suggested_advertising_strategy?: string;
+  regenerate_strategy?: boolean;
+};
+
+export type AdUpdatePayload = {
+  headline?: string;
+  secondary_headline?: string;
+  description?: string;
+  tagline?: string;
+  cta?: string;
+  layout?: string;
+  background_mode?: string;
+  background_color?: string;
+  background_color_2?: string;
+  text_color?: string;
+  accent_color?: string;
+  overlay_opacity?: number;
+  font_family?: string;
+  font_scale?: number;
+  logo_position?: string;
+  logo_scale?: number;
+  image_position?: string;
+  width?: number;
+  height?: number;
+};
+
+export type CopyVariationsResponse = {
+  variations: AdCopy[];
+  strategy: Record<string, unknown>;
+};
