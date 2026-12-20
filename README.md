@@ -71,7 +71,7 @@ FastAPI backend (:8000; private Vercel service via service binding)
    ├── Ad Copywriter agent            ┘
    ├── Image Generator agent  ──►  AI image provider (OpenAI) + Pillow composer
    ├── Ad service / version history / downloads
-   └── SQLite + storage/{uploads,generated,projects}
+   └── SQLite (backend/database/adgenius.db) + storage/{uploads,generated,projects}
 ```
 
 The API key lives **only** on the backend. The frontend never receives or stores it; all
@@ -91,14 +91,19 @@ AdGenius/
 ├── vercel.json              # Vercel Services config (frontend, private backend, binding)
 ├── README.md
 ├── docs/
-│   └── ARCHITECTURE.md
+│   ├── ARCHITECTURE.md
+│   └── DATABASE.md
 ├── backend/
+│   ├── alembic.ini          # Alembic configuration
+│   ├── alembic/             # Migration environment + versions
+│   ├── database/            # Runtime SQLite database (created by migrations)
 │   ├── app/
 │   │   ├── agents/          # website_analyzer, business_analyzer, marketing_strategist,
 │   │   │                    # ad_copywriter, image_generator
 │   │   ├── api/             # health, projects, uploads, business, ads routes
-│   │   ├── database/        # SQLAlchemy engine/session
-│   │   ├── models/          # Project, BusinessProfile, UploadedAsset, Ad, AdVersion
+│   │   ├── database/        # SQLAlchemy engine/session, Alembic-backed init_db
+│   │   ├── models/          # User, Project, BusinessProfile, BrandKit,
+│   │   │                    # UploadedAsset, Ad, AdVersion, GenerationHistory
 │   │   ├── schemas/         # Pydantic request/response models
 │   │   ├── services/        # AI provider factory, ad service, jobs, composer,
 │   │   │                    # file storage, website fetcher, serializers
@@ -145,9 +150,9 @@ Edit `.env` and set at minimum:
 OPENAI_API_KEY=sk-...
 ```
 
-The backend loads `.env` from the repository root, then `backend/.env` if present. Default
-paths resolve relative to the repository root, so the backend can be started from `backend/`
-without changing directories for storage.
+The backend loads `.env` from the repository root, then `backend/.env` if present. Media
+paths resolve relative to the repository root, while relative SQLite database URLs resolve from
+`backend/` (default: `backend/database/adgenius.db`).
 
 > Next.js does not read the root `.env` automatically. `BACKEND_URL` is read at runtime
 > by the Route Handler proxy and defaults to `http://127.0.0.1:8000`. If you use a
@@ -168,6 +173,16 @@ playwright install chromium
 # from backend/
 PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
+
+The database is created and migrated automatically on startup (`backend/database/adgenius.db`).
+To run migrations explicitly from `backend/`:
+
+```bash
+.venv/bin/alembic upgrade head
+```
+
+See [`docs/DATABASE.md`](docs/DATABASE.md) for schema details, migration commands and how to
+inspect tables.
 
 Check it is running:
 
@@ -230,7 +245,7 @@ environment. Frontend-only values belong in the frontend process environment or
 | `OPENAI_TEXT_MODEL` | `gpt-4o-mini` | Chat model used by the business analyst, strategist and copywriter. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-1` | Image model used to generate backgrounds. |
 | `OPENAI_BASE_URL` | *(empty)* | Optional OpenAI-compatible base URL (proxy/gateway). Leave blank for OpenAI. |
-| `DATABASE_URL` | `sqlite:///storage/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from the repo root. |
+| `DATABASE_URL` | `sqlite:///./database/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from `backend/` (file: `backend/database/adgenius.db`). |
 | `STORAGE_DIR` | `storage` | Root for uploads and generated media. Relative paths resolve from the repo root. |
 | `FRONTEND_URL` | `http://localhost:3000` | Allowed browser origin for CORS. |
 | `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`); injected by the Vercel service binding. |
@@ -357,10 +372,10 @@ npm run typecheck
 npm run build
 ```
 
-The backend suite covers health/config reporting, upload validation, URL safety/SSRF rules,
-website extraction, business analysis/strategy/copy agents with mocked AI responses,
-background ad jobs, Pillow composition, version snapshots/restores, downloads, save toggles,
-ad updates and error paths.
+The backend suite covers health/config reporting, database schema/CRUD/relationships/Alembic
+migrations, upload validation, URL safety/SSRF rules, website extraction, business
+analysis/strategy/copy agents with mocked AI responses, background ad jobs, Pillow composition,
+version snapshots/restores, downloads, save toggles, ad updates and error paths.
 
 ---
 

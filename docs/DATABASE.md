@@ -1,0 +1,127 @@
+# Database (SQLite + SQLAlchemy + Alembic)
+
+AdGenius AI uses SQLite for local development/testing and SQLAlchemy 2 ORM with portable
+column types so the database can be replaced by PostgreSQL later.
+
+## Location and configuration
+
+- **Default database file:** `backend/database/adgenius.db`
+- **Default URL:** `sqlite:///./database/adgenius.db`
+- **Environment variable:** `DATABASE_URL` (see root `.env.example`)
+- Relative SQLite URLs resolve from the `backend/` directory. The parent directory is created
+  automatically; existing database files and records are never overwritten or deleted during
+  initialization.
+- Engine and session setup lives in `backend/app/database/session.py`:
+  - `engine` — SQLAlchemy engine with `pool_pre_ping=True` and SQLite `PRAGMA foreign_keys=ON`.
+  - `SessionLocal` — session factory.
+  - `get_db()` — FastAPI-compatible session dependency.
+  - `init_db()` — initializes missing directories and brings the schema to Alembic head.
+- Database tables store file **paths** (`rel_path`, `image_rel_path`, `logo_path`, etc.), never
+  binary image data. Media files remain under `STORAGE_DIR` (default `storage/`).
+
+On Vercel, relative database paths resolve under the writable `/tmp` directory, which is
+ephemeral. Use a managed database for durable production storage.
+
+## Initialize the database
+
+The FastAPI lifespan calls `init_db()`. Fresh databases are created by running Alembic
+migrations to `head`; existing databases are upgraded without deleting data.
+
+Manual initialization (explicit migration):
+
+```bash
+cd backend
+source .venv/bin/activate
+alembic upgrade head
+```
+
+A fresh `backend/database/adgenius.db` file is created if it does not exist.
+
+## Migrations
+
+Alembic configuration is in `backend/alembic.ini`; environment and model registration are in
+`backend/alembic/env.py` (`target_metadata = app.database.Base.metadata`, importing all models).
+
+```bash
+cd backend
+source .venv/bin/activate
+
+# Apply all pending migrations
+alembic upgrade head
+
+# Show current revision
+alembic current
+
+# Autogenerate a migration after changing models
+alembic revision --autogenerate -m "describe change"
+
+# Verify there is no schema drift
+alembic check
+
+# Roll back one revision (development only)
+alembic downgrade -1
+```
+
+SQLite migrations use Alembic batch mode (`render_as_batch=True`) so future column/constraint
+changes remain compatible with SQLite's `ALTER TABLE` limitations. The initial migration is
+`backend/alembic/versions/20261220_7d3fcd2b6b8a_initial_schema.py`.
+
+## Tables and relationships
+
+- `users` — account identity/profile fields (`display_name`, `plan` are retained for existing
+  APIs and also exposed through the logical aliases `full_name` and `subscription_plan`).
+- `projects` — owned by a user; cascades to its business profile, assets, advertisements and
+  generation history. Logical aliases: `user_id` (`owner_id`), `project_name` (`name`),
+  `project_status` (`status`); `business_name`/`business_category`/`business_description` read
+  the project's normalized business profile.
+- `business_profiles` — one profile per project with JSON columns for structured data
+  (`products`, `services`, target audience, colors, USPs, brand identity/strategy). Exposes
+  `products_services` and `marketing_strategy` views over those fields.
+- `ads` — advertisement records; `business_profile_id` links to the source profile and
+  `project_id` to the project. Logical aliases map to existing fields (`advertisement_type`
+  → `ad_type`, `image_path` → `image_rel_path`, `generation_status` → `status`,
+  `is_favorite` → `is_saved`); copy fields (`headline`, `description`, `tagline`,
+  `call_to_action`, `social_caption`) are views over the JSON `copy` column.
+- `brand_kits` — per-user brand assets/colors/fonts, cascading to its uploaded assets.
+- `uploaded_assets` — project or brand-kit files stored by path; aliases `file_name`,
+  `file_path`, `file_type`, `file_size`, `asset_category` map to the existing columns.
+- `generation_history` — generation attempts linked to a project and optional advertisement.
+- `ad_versions` and `feedback` — existing version history and feedback tables.
+
+All foreign keys use `ON DELETE CASCADE` or `SET NULL` and SQLite enforces them with
+`PRAGMA foreign_keys=ON` on every connection.
+
+## Inspect tables
+
+Using the `sqlite3` CLI:
+
+```bash
+cd backend
+sqlite3 database/adgenius.db ".tables"
+sqlite3 database/adgenius.db ".schema users"
+sqlite3 database/adgenius.db "SELECT id, display_name, plan FROM users;"
+sqlite3 database/adgenius.db "SELECT version_num FROM alembic_version;"
+```
+
+Without the CLI:
+
+```bash
+cd backend
+.venv/bin/python - <<'PY'
+import sqlite3
+db = sqlite3.connect("database/adgenius.db")
+print([row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")])
+print(db.execute("SELECT version_num FROM alembic_version").fetchall())
+PY
+```
+
+## Database tests
+
+`backend/tests/test_database.py` uses temporary SQLite files (never the development database)
+to cover connection/pragmas, initialization, Alembic migration from scratch, CRUD, aliases,
+relationships, foreign-key cascades and persistence after reopening the database.
+
+```bash
+cd backend
+.venv/bin/python -m pytest -q tests/test_database.py
+```

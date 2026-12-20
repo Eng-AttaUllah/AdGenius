@@ -27,7 +27,7 @@ backend and frontend.
 └───────────────┬─────────────────────────────┬──────────────────────┘
                 ▼                             ▼
        SQLite (SQLAlchemy)            storage/ (media files)
-       storage/adgenius.db             uploads/ generated/ projects/
+       backend/database/adgenius.db   uploads/ generated/ projects/
                                       └─ versions/vN.png snapshots
 ```
 
@@ -36,20 +36,30 @@ are server-side in `backend/app/services/ai/`.
 
 ## 2. Data model
 
+The schema is managed by Alembic (`backend/alembic/`) and uses SQLite with SQLAlchemy 2
+(`backend/database/adgenius.db`). See [`DATABASE.md`](DATABASE.md) for configuration,
+migration and inspection commands.
+
+- **User** — owner record for projects and brand kits (`users`, with auth-ready profile fields).
+- **BrandKit** — reusable brand colors, fonts, logo path and description owned by a user.
 - **Project** — one business workspace. Sources: `manual`, `url`, or `draft`. Tracks a display
   status derived from whether a profile and ads exist. Deleting a project cascades to its
-  profile, assets, ads, versions and generated files.
+  profile, assets, ads, versions, generation history and generated files.
 - **BusinessProfile** — structured, evidence-based facts: name, category, description,
   products, services, target audience, brand colors, USPs, tone, marketing opportunities,
-  suggested strategy, brand identity (tagline/positioning/website/social/contact), and the
-  analysis source/notes.
-- **UploadedAsset** — logo/product/other images uploaded ahead of profile creation, later
-  attached to a project. Images are validated by content type, magic bytes and dimensions.
-- **Ad** — an advertisement variation. Stores campaign request settings (`ad_type`,
-  `platform`, dimensions, `visual_style`, objective, audience, language), generated copy,
-  render settings, status/error, media paths/URLs, `is_saved`, and timestamps.
+  suggested strategy, brand identity (tagline/positioning/website/social/contact), logo path,
+  and the analysis source/notes.
+- **UploadedAsset** — logo/product/other images uploaded ahead of profile creation or attached
+  to a brand kit, later attached to a project. Images are validated by content type, magic
+  bytes and dimensions; only file paths are stored in the database.
+- **Ad** — an advertisement variation linked to its project and business profile. Stores
+  campaign request settings (`ad_type`, `platform`, dimensions, `visual_style`, objective,
+  audience, language), generated copy as JSON, render settings, status/error, media paths/URLs,
+  `is_saved`, and timestamps.
 - **AdVersion** — immutable append-only snapshot of an ad's copy, settings and media paths.
   Each row has a monotonically increasing `version_number` per ad.
+- **GenerationHistory** — generation attempts with type, status, error message and
+  start/completion timestamps, linked to a project and optional advertisement.
 
 ## 3. AI agents
 

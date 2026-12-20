@@ -29,6 +29,9 @@ storage/*.db
 storage/*.db-*
 storage/*.sqlite*
 backend/storage/
+backend/database/*.db
+backend/database/*.db-*
+backend/database/*.sqlite*
 
 # Logs / OS / editor files
 *.log

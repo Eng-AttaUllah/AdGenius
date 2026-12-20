@@ -12,6 +12,8 @@ _REPO_ROOT = BACKEND_DIR.parent
 # directory is the function root, so keep paths relative to that bundle instead.
 BASE_DIR = _REPO_ROOT if (_REPO_ROOT / "frontend").is_dir() else BACKEND_DIR
 
+DEFAULT_DATABASE_URL = "sqlite:///./database/adgenius.db"
+
 
 def _writable_root() -> Path:
     """Return the base for relative runtime paths.
@@ -77,15 +79,17 @@ class Settings(BaseSettings):
 
     @property
     def database_uri(self) -> str:
-        if self.database_url:
-            if self.database_url.startswith("sqlite:///") and not self.database_url.startswith("sqlite:////"):
-                relative = self.database_url.removeprefix("sqlite:///")
-                candidate = Path(relative).expanduser()
-                if not candidate.is_absolute():
-                    candidate = (_writable_root() / candidate).resolve()
-                return f"sqlite:///{candidate}"
-            return self.database_url
-        return f"sqlite:///{self.storage_path / 'adgenius.db'}"
+        raw = (self.database_url or DEFAULT_DATABASE_URL).strip()
+        if raw.startswith("sqlite:///") and not raw.startswith("sqlite:////"):
+            relative = raw.removeprefix("sqlite:///")
+            if relative == ":memory:" or relative.startswith(":memory:?"):
+                return raw
+            candidate = Path(relative).expanduser()
+            if not candidate.is_absolute():
+                base = Path("/tmp") if os.environ.get("VERCEL") else BACKEND_DIR
+                candidate = (base / candidate).resolve()
+            return f"sqlite:///{candidate}"
+        return raw
 
     @property
     def ai_configured(self) -> bool:

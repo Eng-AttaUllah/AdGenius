@@ -122,6 +122,7 @@ def generate_ads(db: Session, payload: AdGenerateRequest, background_tasks: Back
             settings["font_family"] = brand_fonts[0]
         ad = Ad(
             project_id=project.id,
+            business_profile_id=profile.id,
             title=f"{profile.business_name or project.name} — {payload.ad_type} #{index + 1}",
             ad_type=payload.ad_type,
             platform=payload.platform,
