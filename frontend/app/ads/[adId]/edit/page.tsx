@@ -153,15 +153,15 @@ function buildUpdate(baseline: EditorForm, form: EditorForm): AdUpdatePayload {
 }
 
 const BACKGROUND_HELP: Record<string, string> = {
-  image: "Uses the AI-generated background scene. Text color and overlay darkness control readability.",
-  solid: "Replaces the background with a flat brand color. The gradient end color is ignored in this mode.",
-  gradient: "Smoothly blends the two background colors from top to bottom behind your copy.",
+  image: "Uses the generated background image. Text color and overlay darkness affect readability.",
+  solid: "Uses a flat brand color instead of the background image. The gradient end color is ignored here.",
+  gradient: "Blends the two background colors from top to bottom behind your text.",
 };
 
 const FONT_PREVIEW: Record<string, { className: string; label: string }> = {
-  sans: { className: "font-sans font-semibold", label: "Clean & modern" },
-  display: { className: "font-display font-extrabold", label: "Bold & punchy" },
-  serif: { className: "font-serif font-semibold", label: "Editorial & elegant" },
+  sans: { className: "font-sans font-semibold", label: "Clean and modern" },
+  display: { className: "font-display font-extrabold", label: "Bold and punchy" },
+  serif: { className: "font-serif font-semibold", label: "Editorial and elegant" },
 };
 
 /* ------------------------------------------------------------------ */
@@ -238,7 +238,7 @@ export default function AdEditorPage() {
         setVersionsError(reason instanceof ApiError ? reason.message : "We couldn't load the version history.");
       }
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err : new ApiError("We could not load this advertisement. Please try again.", "ERROR", 0));
+      setLoadError(err instanceof ApiError ? err : new ApiError("We couldn't load this ad. Please try again.", "ERROR", 0));
     } finally {
       setLoading(false);
     }
@@ -321,7 +321,7 @@ export default function AdEditorPage() {
       initializedRef.current = true;
     } catch (err) {
       setActionError({
-        title: "We couldn't start regeneration",
+        title: "We couldn't create a new background",
         message: err instanceof ApiError ? err.message : "Please try again in a moment.",
         hint: err instanceof ApiError ? errorHint(err.code) : null,
       });
@@ -354,11 +354,11 @@ export default function AdEditorPage() {
         <div className="mx-auto max-w-xl py-10">
           <EmptyState
             icon={notFound ? ImageIcon : RefreshCw}
-            title={notFound ? "Advertisement not found" : "We couldn't load this advertisement"}
+            title={notFound ? "Ad not found" : "We couldn't load this ad"}
             description={
               notFound
-                ? "It may have been deleted, or the link is incorrect."
-                : loadError?.message || "Something went wrong while loading the editor."
+                ? "It may have been deleted, or the link is wrong."
+                : loadError?.message || "Something went wrong while opening the editor."
             }
             action={
               <div className="flex flex-wrap justify-center gap-2.5">
@@ -408,15 +408,15 @@ export default function AdEditorPage() {
                     <AlertCircle className="h-8 w-8" aria-hidden="true" />
                   </span>
                   <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight text-slate-900">
-                    We couldn&apos;t finish this advertisement
+                    We couldn&apos;t finish this ad
                   </h1>
                   <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-slate-600">
-                    {ad.error || "The image generation service did not complete this design."} Your copy, settings
-                    and previous versions are safe.
+                    {ad.error || "The image service didn't finish this design."} Your copy, settings and previous
+                    versions are safe.
                   </p>
                   <div className="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row">
                     <Button onClick={startRegenerate} loading={regenerating} leftIcon={regenerating ? undefined : RefreshCw}>
-                      {regenerating ? "Retrying…" : "Retry generation"}
+                      {regenerating ? "Trying again…" : "Try again"}
                     </Button>
                     <Link href={backHref} className={buttonClass("secondary", "md")}>
                       Back to results
@@ -431,10 +431,10 @@ export default function AdEditorPage() {
                     <Sparkles className="h-7 w-7 text-brand-600" aria-hidden="true" />
                   </div>
                   <h1 className="mt-5 font-display text-2xl font-extrabold tracking-tight text-slate-900">
-                    {ad.background_url ? "Generating a new design" : "Finishing your advertisement"}
+                    {ad.background_url ? "Creating a new design" : "Finishing your ad"}
                   </h1>
                   <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-slate-600">
-                    {ad.status_message || "Working on your design…"} This page updates automatically and the editor
+                    {ad.status_message || "Working on your design…"} This page updates on its own, and the editor
                     will open as soon as your ad is ready.
                   </p>
                   <div className="mx-auto mt-6 max-w-xs">
@@ -480,7 +480,7 @@ export default function AdEditorPage() {
     !isValidHex(current.background_color_2) ||
     !isValidHex(current.text_color) ||
     !isValidHex(current.accent_color)
-      ? "Please use valid 6-digit hex colors (for example #0B1F3A)."
+      ? "Use valid 6-digit hex colors (for example #0B1F3A)."
       : null;
 
   const headlineError = current.headline.trim() === "" ? "Headline can't be empty." : null;
@@ -512,7 +512,7 @@ export default function AdEditorPage() {
     setNotice(null);
     if (headlineError || dimensionError || colorError) {
       setActionError({
-        title: "Please fix a few details first",
+        title: "Check a few details first",
         message: headlineError || dimensionError || colorError || "Check your edits.",
       });
       return;
@@ -525,12 +525,12 @@ export default function AdEditorPage() {
       const updated = await api.updateAd(ad.id, payload);
       setAd(updated);
       setForm(formFromAd(updated));
-      setNotice("Changes applied. Your preview is updated and the previous design was saved to version history.");
+      setNotice("Changes applied. Your preview is updated, and the previous design is saved in version history.");
       await refreshVersions();
     } catch (err) {
       setActionError({
         title: "We couldn't apply your changes",
-        message: err instanceof ApiError ? err.message : "Something went wrong while re-composing the ad.",
+        message: err instanceof ApiError ? err.message : "Something went wrong while rebuilding the ad.",
         hint: err instanceof ApiError ? errorHint(err.code) : null,
       });
     } finally {
@@ -546,7 +546,7 @@ export default function AdEditorPage() {
 
   const handleRestore = async (version: AdVersion) => {
     const message = dirty
-      ? `Restore version ${version.version_number}?\n\nYour unsaved edits will be discarded, and the current saved design will be stored as a new version before restoring.`
+      ? `Restore version ${version.version_number}?\n\nYour unsaved edits will be lost, and the current saved design will be saved as a new version first.`
       : `Restore version ${version.version_number}?\n\nYour current design will be saved as a new version first, then version ${version.version_number} will be restored.`;
     if (!window.confirm(message)) return;
     setRestoringId(version.id);
@@ -571,8 +571,8 @@ export default function AdEditorPage() {
 
   const handleRegenerateClick = () => {
     const message = dirty
-      ? "Generate a new AI background?\n\nYour unsaved edits will be discarded. The current saved design is stored as a version first, then the same saved copy and settings are recomposed on a new AI background."
-      : "Generate a new AI background?\n\nThe current design is stored as a restorable version first, then the same copy and settings are recomposed on a fresh AI background.";
+      ? "Create a new background?\n\nYour unsaved edits will be lost. The current saved design is saved as a version first, then the same saved copy and settings are placed on a new background."
+      : "Create a new background?\n\nThe current design is saved as a version first, then the same copy and settings are placed on a fresh background.";
     if (!window.confirm(message)) return;
     void startRegenerate();
   };
@@ -648,21 +648,21 @@ export default function AdEditorPage() {
               <Badge tone="slate">{saved.platform}</Badge>
               <Badge tone="violet">{saved.visual_style}</Badge>
               <Badge tone="green" dot>
-                Saved &amp; ready
+                Saved and ready
               </Badge>
             </div>
             <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Customize your advertisement
+              Edit your ad
             </h1>
             <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
-              Refine the copy, colors, typography, layout and size for{" "}
-              <span className="font-semibold text-slate-800">{businessName}</span>. Every apply saves your previous
-              design as a restorable version.
+              Adjust the copy, colors, type, layout and size for{" "}
+              <span className="font-semibold text-slate-800">{businessName}</span>. Each time you apply changes, the
+              previous design is saved as a version you can restore.
             </p>
           </div>
           <Link href={backHref} className={buttonClass("secondary", "md", "shrink-0 self-start lg:self-auto")}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            All results
+            All ads
           </Link>
         </div>
 
@@ -702,7 +702,7 @@ export default function AdEditorPage() {
                   ) : (
                     <div className="relative flex flex-col items-center gap-2 text-slate-400">
                       <ImageIcon className="h-8 w-8" aria-hidden="true" />
-                      <p className="text-sm">No preview image available</p>
+                      <p className="text-sm">No preview image yet</p>
                     </div>
                   )}
                 </div>
@@ -725,18 +725,18 @@ export default function AdEditorPage() {
                   leftIcon={regenerating ? undefined : RefreshCw}
                   className="mt-2.5 w-full"
                 >
-                  {regenerating ? "Starting regeneration…" : "Regenerate AI background"}
+                  {regenerating ? "Starting new background…" : "New background"}
                 </Button>
 
                 {dirty ? (
                   <Alert tone="warning" className="mt-4">
                     Your edits aren&apos;t in the preview yet. Click <span className="font-semibold">Apply changes</span>{" "}
-                    to re-compose the design and update downloads.
+                    to rebuild the design and update downloads.
                   </Alert>
                 ) : (
                   <p className="mt-3.5 text-center text-xs leading-relaxed text-slate-500">
-                    Downloads always use the saved, full-resolution design. Regenerating keeps your copy and settings
-                    but creates a brand-new AI background.
+                    Downloads always use the saved, full-resolution design. A new background keeps your copy and
+                    settings but creates a fresh image.
                   </p>
                 )}
               </div>
@@ -750,8 +750,8 @@ export default function AdEditorPage() {
                 <div>
                   <p className="text-sm font-semibold text-slate-900">How edits work</p>
                   <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
-                    Applying re-composes your ad locally with Pillow — no AI call and no waiting. The current design
-                    is always snapshotted first, so nothing is ever overwritten.
+                    Applying changes rebuilds your ad right away without making a new background image, so there&apos;s no
+                    wait. The current design is saved as a version first, so nothing is overwritten.
                   </p>
                 </div>
               </div>
@@ -762,7 +762,7 @@ export default function AdEditorPage() {
           <div className="min-w-0 space-y-6">
             <Card as="section" className="min-w-0 p-5 sm:p-6">
               <Tabs<EditorTab>
-                ariaLabel="Customization sections"
+                ariaLabel="Editor sections"
                 fullWidth
                 value={tab}
                 onChange={setTab}
@@ -806,7 +806,7 @@ export default function AdEditorPage() {
                         value={current.secondary_headline}
                         onChange={(event) => update("secondary_headline", event.target.value)}
                         maxLength={160}
-                        placeholder="A supporting line under the headline"
+                        placeholder="A short line under the headline"
                         disabled={saving}
                       />
                     </Field>
@@ -822,7 +822,7 @@ export default function AdEditorPage() {
                         value={current.description}
                         onChange={(event) => update("description", event.target.value)}
                         maxLength={400}
-                        placeholder="Short supporting copy for your offer"
+                        placeholder="A sentence or two about your offer"
                         disabled={saving}
                       />
                     </Field>
@@ -854,9 +854,9 @@ export default function AdEditorPage() {
                       </Field>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-[13px] leading-relaxed text-slate-500">
-                      Social caption and hashtags are generated with the ad and stay available on the results page.
-                      Text is automatically wrapped, sized and truncated to fit your chosen format; shorter copy
-                      usually reads best on small formats.
+                      Captions and hashtags are written with the ad and stay available on the results page. Text
+                      wraps, resizes and cuts off automatically to fit the size you chose. Shorter copy usually reads
+                      best on small formats.
                     </div>
                   </div>
                 ) : null}
@@ -937,7 +937,7 @@ export default function AdEditorPage() {
                           />
                         </div>
                         <div>
-                          <p className="mb-1.5 text-xs font-medium text-slate-500">Accent color · CTA &amp; highlights</p>
+                          <p className="mb-1.5 text-xs font-medium text-slate-500">Accent color for buttons and highlights</p>
                           <ColorField
                             value={isValidHex(current.accent_color) ? current.accent_color : "#2563EB"}
                             onChange={(hex) => update("accent_color", hex)}
@@ -948,8 +948,8 @@ export default function AdEditorPage() {
                       {colorError ? <p className="mt-2 text-xs font-medium text-rose-600">{colorError}</p> : null}
                       {lowContrast && !colorError ? (
                         <Alert tone="warning" className="mt-3.5">
-                          Your text color has low contrast against the background. Choose a lighter or darker text
-                          color so the ad is easy to read.
+                          Your text color is hard to read against the background. Choose a lighter or darker text color
+                          so the ad is easy to read.
                         </Alert>
                       ) : null}
                     </div>
@@ -1007,7 +1007,7 @@ export default function AdEditorPage() {
                       <div className="mt-5">
                         <RangeField
                           id="edit-font-scale"
-                          label="Text size scale"
+                          label="Text size"
                           value={current.font_scale}
                           min={0.6}
                           max={1.6}
@@ -1016,7 +1016,7 @@ export default function AdEditorPage() {
                           format={(value) => `${Math.round(value * 100)}%`}
                         />
                         <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                          Scales every text element together, from 60% to 160% of the layout default.
+                          Scales all text together, from 60% to 160% of the layout&apos;s default size.
                         </p>
                       </div>
                     </div>
@@ -1062,8 +1062,8 @@ export default function AdEditorPage() {
                         })}
                       </div>
                       <p className="mt-2.5 text-xs leading-relaxed text-slate-500">
-                        In wide formats the composer may adapt the layout to keep copy readable; the choice below is
-                        still used as the primary direction.
+                        On wide sizes, the layout may adapt to keep text readable. Your choice below still sets the
+                        main direction.
                       </p>
                     </div>
 
@@ -1117,8 +1117,8 @@ export default function AdEditorPage() {
 
                     {!hasLogo || !hasProduct ? (
                       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
-                        {!hasLogo ? <p>No logo is attached to this project, so logo placement and size won&apos;t appear in the design.</p> : null}
-                        {!hasProduct ? <p>No product photos are attached to this project, so product placement won&apos;t appear in the design.</p> : null}
+                        {!hasLogo ? <p>No logo is attached to this project, so logo placement and size won&apos;t show in the design.</p> : null}
+                        {!hasProduct ? <p>No product photos are attached to this project, so product placement won&apos;t show in the design.</p> : null}
                       </div>
                     ) : null}
                   </div>
@@ -1128,7 +1128,7 @@ export default function AdEditorPage() {
                 {tab === "size" ? (
                   <div role="tabpanel" aria-label="Size" className="space-y-6">
                     <div>
-                      <p className="text-sm font-medium text-slate-800">Format presets</p>
+                      <p className="text-sm font-medium text-slate-800">Ready-made sizes</p>
                       <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {AD_FORMATS.map((format) => {
                           const active = parsedWidth === format.width && parsedHeight === format.height;
@@ -1229,7 +1229,7 @@ export default function AdEditorPage() {
                         <p className="mt-3.5 text-xs leading-relaxed text-slate-500">
                           Output: <span className="font-semibold text-slate-700">{formatDimensions(parsedWidth, parsedHeight)}</span>{" "}
                           · aspect ratio {aspectRatioLabel(parsedWidth, parsedHeight)}. Width and height must be 320–4096 px
-                          (max 25 megapixels). The background is resized and cropped automatically.
+                          (max 25 megapixels). The background is resized and cropped to fit.
                         </p>
                       )}
                     </div>
@@ -1240,7 +1240,7 @@ export default function AdEditorPage() {
                 <div className="mt-7 flex flex-col-reverse gap-2.5 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500 sm:max-w-[48%]">
                     <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden="true" />
-                    Apply re-composes instantly and saves the previous look as a version.
+                    Applying rebuilds the design right away and saves the previous look as a version.
                   </p>
                   <div className="flex items-center gap-2.5">
                     <Button variant="ghost" leftIcon={RotateCcw} onClick={handleReset} disabled={!dirty || saving}>
@@ -1275,7 +1275,7 @@ export default function AdEditorPage() {
                       </span>
                     </h2>
                     <p className="mt-0.5 text-[13px] leading-relaxed text-slate-500">
-                      A snapshot is saved before every edit, regeneration or restore — originals are never overwritten.
+                      A snapshot is saved before every edit, new background or restore. Originals are never overwritten.
                     </p>
                   </div>
                 </div>
@@ -1298,7 +1298,7 @@ export default function AdEditorPage() {
                     className="mb-4"
                     action={
                       <Button variant="secondary" size="sm" onClick={refreshVersions} loading={versionsLoading}>
-                        Retry
+                        Try again
                       </Button>
                     }
                   >
@@ -1324,7 +1324,7 @@ export default function AdEditorPage() {
                     <History className="mx-auto h-5 w-5 text-slate-400" aria-hidden="true" />
                     <p className="mt-2 text-sm font-semibold text-slate-700">No versions yet</p>
                     <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
-                      Your first edit, regeneration or restore will create a snapshot here that you can return to.
+                      Your first edit, new background or restore will save a version here that you can go back to.
                     </p>
                   </div>
                 ) : (
@@ -1360,10 +1360,10 @@ export default function AdEditorPage() {
                               </span>
                             </div>
                             <p className="mt-0.5 truncate text-xs text-slate-500" title={version.note}>
-                              {version.note || "Saved snapshot"}
+                              {version.note || "Saved version"}
                             </p>
                             <p className="mt-1.5 line-clamp-2 text-[13px] font-medium leading-snug text-slate-700">
-                              {headline || "Untitled variation"}
+                              {headline || "Untitled ad"}
                             </p>
                             <div className="mt-2.5">
                               <Button

@@ -35,15 +35,15 @@ const CAPABILITY_ICONS: Record<string, LucideIcon> = {
 
 const NAV_LINKS = [
   { href: "#how-it-works", label: "How it works" },
-  { href: "#capabilities", label: "Capabilities" },
+  { href: "#capabilities", label: "What it does" },
   { href: "#examples", label: "Examples" },
-  { href: "#formats", label: "Formats" },
+  { href: "#formats", label: "Sizes" },
 ];
 
 const HERO_POINTS = [
-  "Analyzes your website or business details",
-  "Writes strategy and multiple ad variations",
-  "Compose-ready designs you can fully customize",
+  "Uses your website or the details you share",
+  "Works out what to say and writes a few ad options",
+  "Gives you finished designs you can edit before you download",
 ];
 
 export default function LandingPage() {
@@ -93,7 +93,7 @@ export default function LandingPage() {
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-sky-400">
                 <Sparkles className="h-3 w-3 text-white" aria-hidden="true" />
               </span>
-              AI marketing agents · from business to finished ad
+              From your business details to a finished ad
             </div>
 
             <h1 className="mt-6 animate-fade-up font-display text-[2.65rem] font-extrabold leading-[1.04] tracking-[-0.035em] text-balance text-white animation-delay-150 sm:text-6xl lg:text-[4.15rem]">
@@ -102,8 +102,8 @@ export default function LandingPage() {
             </h1>
 
             <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-slate-300 animation-delay-300 sm:text-xl">
-              AdGenius AI analyzes your website or business details, builds a marketing strategy, writes on-brand
-              copy, and designs ready-to-publish advertisements in minutes.
+              Share your website or tell us about your business. AdGenius learns what you offer, plans your ads,
+              writes the copy and builds ads you can edit and publish.
             </p>
 
             <div className="mt-8 flex animate-fade-up flex-col gap-3 animation-delay-450 sm:flex-row sm:items-center">
@@ -116,7 +116,7 @@ export default function LandingPage() {
               </Link>
               <Link href="/dashboard" className={buttonClass("outline", "lg", "h-13 px-7 text-base")}>
                 <PlayCircle className="h-4.5 w-4.5" aria-hidden="true" />
-                Explore Dashboard
+                Open Dashboard
               </Link>
             </div>
 
@@ -165,8 +165,8 @@ export default function LandingPage() {
                   <WandSparkles className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
                 <div className="leading-tight">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Generated</p>
-                  <p className="text-sm font-semibold text-white">3 ad variations ready</p>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Ready to review</p>
+                  <p className="text-sm font-semibold text-white">3 ad options</p>
                 </div>
               </div>
 
@@ -181,8 +181,8 @@ export default function LandingPage() {
                   ))}
                 </div>
                 <div className="leading-tight">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Brand-matched</p>
-                  <p className="text-sm font-semibold text-white">Colors · logo · product</p>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">On brand</p>
+                  <p className="text-sm font-semibold text-white">Your colors, logo and photos</p>
                 </div>
               </div>
 
@@ -191,13 +191,13 @@ export default function LandingPage() {
                   <Download className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="leading-tight">
-                  <p className="text-sm font-semibold text-white">PNG &amp; JPG</p>
-                  <p className="text-[11px] text-slate-400">Export in one click</p>
+                  <p className="text-sm font-semibold text-white">PNG or JPG</p>
+                  <p className="text-[11px] text-slate-400">Download when ready</p>
                 </div>
               </div>
             </div>
             <p className="relative mt-2 text-center text-[11px] text-slate-500">
-              Illustrative examples — your ads are generated from your own business.
+              These are sample designs. Your ads are built from your own business details.
             </p>
           </div>
         </div>
@@ -228,13 +228,13 @@ export default function LandingPage() {
       <section id="how-it-works" className="relative scroll-mt-20 bg-white py-24 sm:py-28">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">From link to launch</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">How it works</p>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance text-slate-900 sm:text-4xl">
-              Your entire ad studio, working as one team
+              From your business details to an ad you can publish
             </h2>
             <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-              Four specialized AI agents and a precision design engine turn what makes your business unique into
-              finished creative — while keeping you in control of every word and pixel.
+              You don&apos;t need a design team or five different tools. AdGenius handles the research, planning,
+              copy and layout, and you can change anything before you download.
             </p>
           </div>
 
@@ -286,13 +286,13 @@ export default function LandingPage() {
         />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
           <div className="max-w-2xl">
-            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-sky-300">Capabilities</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-sky-300">What it does</p>
             <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance text-white sm:text-4xl">
-              Everything you need to go from idea to finished ad
+              What AdGenius handles for you
             </h2>
             <p className="mt-4 text-base leading-relaxed text-slate-300 sm:text-lg">
-              Purpose-built agents for research, strategy and copy. A deterministic design engine for layout,
-              typography and exports. Each step is visible, editable and saved to your project.
+              Every ad goes through the same careful process: read the business, plan the message, write the copy
+              and build the design. You can open any step, change it and keep the version that works best.
             </p>
           </div>
 
@@ -313,9 +313,9 @@ export default function LandingPage() {
 
           <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
             {[
-              { icon: ShieldCheck, title: "Careful by design", text: "The analyzer respects robots.txt and blocks private network addresses." },
-              { icon: Zap, title: "No invented offers", text: "Copy is grounded in your real profile — no fabricated prices, awards or reviews." },
-              { icon: Bookmark, title: "Your work is saved", text: "Profiles, ads, saved favorites and version history live in your local workspace." },
+              { icon: ShieldCheck, title: "Plays by the rules", text: "Website reading respects robots.txt and never touches private network addresses." },
+              { icon: Zap, title: "No made-up claims", text: "The copy sticks to your real profile. It won't invent prices, awards or reviews." },
+              { icon: Bookmark, title: "Your work stays saved", text: "Profiles, ads, saved items and version history all live in your workspace." },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -339,17 +339,17 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="max-w-2xl">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">A glimpse of the output</p>
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">A few examples</p>
               <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance text-slate-900 sm:text-4xl">
-                One platform. Every visual identity.
+                Different businesses, different looks.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-                Color palettes, typography, layouts and imagery adapt to each business — a cozy café, a B2B studio
-                or a skincare label should never look the same.
+                A café, a software studio and a skincare brand shouldn&apos;t look the same. Colors, type, layout and
+                photos change to fit each business.
               </p>
             </div>
             <Link href="/create" className={buttonClass("dark", "md", "shrink-0 group")}>
-              Design yours
+              Make your own
               <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
           </div>
@@ -379,8 +379,7 @@ export default function LandingPage() {
             ))}
           </div>
           <p className="mt-8 text-center text-xs text-slate-500">
-            Illustrative design examples created for this page. Your generated ads are built from your own business
-            profile and brand assets.
+            These are sample designs made for this page. Your ads are built from your own business and brand files.
           </p>
         </div>
       </section>
@@ -392,20 +391,20 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="grid grid-cols-1 items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]">
             <div>
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Formats &amp; export</p>
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Sizes and downloads</p>
               <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance text-slate-900 sm:text-4xl">
-                Made for the places your customers actually look
+                Sizes for the places your ads will run
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-                Pick a ready-made format or dial in custom dimensions. The layout engine adapts typography, product
-                placement and spacing to every canvas, then exports crisp PNG or JPG files.
+                Pick a ready-made size or set your own dimensions. Text, photos and spacing adjust to the canvas, and
+                you can download the finished ad as a PNG or JPG.
               </p>
               <ul className="mt-7 space-y-3">
                 {[
-                  "Five presets: Instagram Square & Story, Facebook Post, LinkedIn Post, Website Banner",
-                  "Custom sizes from 320 to 4096 pixels with automatic layout suggestions",
-                  "Logo, product image, colors, typography, copy and layout all editable",
-                  "Version history on every edit and regeneration — restore any earlier look",
+                  "Five ready-made sizes for Instagram, Facebook, LinkedIn and websites",
+                  "Custom sizes from 320 to 4096 pixels, with layout suggestions",
+                  "Change the logo, product photo, colors, fonts, text and layout",
+                  "Every edit is saved as a version, so you can restore an earlier look",
                 ].map((point) => (
                   <li key={point} className="flex items-start gap-3 text-sm leading-relaxed text-slate-700">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
@@ -419,7 +418,7 @@ export default function LandingPage() {
 
             <div className="rounded-3xl border border-slate-200/80 bg-mist p-6 shadow-card sm:p-8">
               <div className="mb-6 flex items-center justify-between">
-                <p className="font-display text-sm font-bold text-slate-800">Ready-made formats</p>
+                <p className="font-display text-sm font-bold text-slate-800">Ready-made sizes</p>
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-500 ring-1 ring-slate-200">
                   + Custom size
                 </span>
@@ -469,13 +468,13 @@ export default function LandingPage() {
         <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] bg-cta-glow px-6 py-16 text-center text-white shadow-lift sm:px-12 sm:py-20">
           <div className="absolute inset-0 bg-grid opacity-30" aria-hidden="true" />
           <div className="relative mx-auto max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-300">Your next campaign starts here</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-300">Ready when you are</p>
             <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-balance sm:text-5xl">
-              Ready to turn your business into its next great ad?
+              Let&apos;s make your first ad.
             </h2>
             <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Share a website link or a few details about what you do. In minutes you&apos;ll have a strategy, copy
-              variations and finished designs you can refine and export.
+              Share your website or a few details about what you do. You&apos;ll get a plan, a few copy options and
+              finished designs you can tweak and download.
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/create" className={buttonClass("primary", "lg", "group h-13 px-8 text-base")}>
@@ -487,7 +486,7 @@ export default function LandingPage() {
               </Link>
             </div>
             <p className="mt-6 text-xs text-slate-400">
-              No design skills needed · Editable copy, colors &amp; layouts · PNG and JPG export
+              No design skills needed · Edit anything · Download as PNG or JPG
             </p>
           </div>
         </div>
@@ -501,8 +500,8 @@ export default function LandingPage() {
           <div className="max-w-sm">
             <Logo />
             <p className="mt-4 text-sm leading-relaxed text-slate-500">
-              An AI advertising studio that understands your business, writes the strategy and copy, and composes
-              finished ads you can customize.
+              AdGenius learns about your business, decides what to say, writes the copy and builds finished ads you
+              can change before you publish.
             </p>
           </div>
           <div className="flex flex-wrap gap-x-10 gap-y-6">
@@ -513,10 +512,10 @@ export default function LandingPage() {
                   <a href="#how-it-works" className="text-slate-600 transition hover:text-brand-600">How it works</a>
                 </li>
                 <li>
-                  <a href="#capabilities" className="text-slate-600 transition hover:text-brand-600">Capabilities</a>
+                  <a href="#capabilities" className="text-slate-600 transition hover:text-brand-600">What it does</a>
                 </li>
                 <li>
-                  <a href="#formats" className="text-slate-600 transition hover:text-brand-600">Formats</a>
+                  <a href="#formats" className="text-slate-600 transition hover:text-brand-600">Sizes</a>
                 </li>
               </ul>
             </div>
@@ -539,7 +538,7 @@ export default function LandingPage() {
         <div className="border-t border-slate-200">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
             <p>© {new Date().getFullYear()} AdGenius AI. All rights reserved.</p>
-            <p>AI-generated drafts should be reviewed before publishing.</p>
+            <p>Give every ad a final read before publishing.</p>
           </div>
         </div>
       </footer>

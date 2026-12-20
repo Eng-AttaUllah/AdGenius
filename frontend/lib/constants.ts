@@ -47,31 +47,31 @@ export const VISUAL_STYLES = [
 
 export const VISUAL_STYLE_META: Record<string, { description: string; gradient: string }> = {
   Modern: {
-    description: "Clean geometry, confident type, crisp contrast.",
+    description: "Clean shapes, bold type and strong contrast.",
     gradient: "linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #38bdf8 100%)",
   },
   Minimalist: {
-    description: "Generous whitespace and quiet, focused hierarchy.",
+    description: "Plenty of open space and one clear focal point.",
     gradient: "linear-gradient(135deg, #f8fafc 0%, #e2e8f0 55%, #94a3b8 100%)",
   },
   Corporate: {
-    description: "Structured, trustworthy and boardroom-ready.",
+    description: "Organized and polished, with a trustworthy feel.",
     gradient: "linear-gradient(135deg, #0c1e3e 0%, #1e3a8a 60%, #3b82f6 100%)",
   },
   Luxury: {
-    description: "Deep tones, serif elegance and gold accents.",
+    description: "Dark tones, elegant serif type and gold details.",
     gradient: "linear-gradient(135deg, #0b0b10 0%, #2a2118 55%, #c9a96a 100%)",
   },
   Creative: {
-    description: "Bold color blocking and expressive energy.",
+    description: "Big blocks of color and a playful, energetic feel.",
     gradient: "linear-gradient(135deg, #312e81 0%, #db2777 55%, #fb923c 100%)",
   },
   Professional: {
-    description: "Polished, clear and credibility-first.",
+    description: "Sharp, clear and focused on earning trust.",
     gradient: "linear-gradient(135deg, #0f172a 0%, #155e75 55%, #22d3ee 100%)",
   },
   Colorful: {
-    description: "Vibrant palettes built to stop the scroll.",
+    description: "Bright colors that stand out in a busy feed.",
     gradient: "linear-gradient(135deg, #f97316 0%, #ec4899 50%, #8b5cf6 100%)",
   },
 };
@@ -121,7 +121,7 @@ export const AD_FORMATS: FormatPreset[] = [
     shortLabel: "Square",
     width: 1080,
     height: 1080,
-    use: "Feed posts & carousels",
+    use: "Feed posts and carousels",
   },
   {
     key: "instagram_story",
@@ -129,7 +129,7 @@ export const AD_FORMATS: FormatPreset[] = [
     shortLabel: "Story",
     width: 1080,
     height: 1920,
-    use: "Stories, Reels & TikTok",
+    use: "Stories, Reels and TikTok",
   },
   {
     key: "facebook_post",
@@ -145,7 +145,7 @@ export const AD_FORMATS: FormatPreset[] = [
     shortLabel: "LinkedIn",
     width: 1200,
     height: 627,
-    use: "LinkedIn feed & articles",
+    use: "LinkedIn feed and articles",
   },
   {
     key: "website_banner",
@@ -153,18 +153,18 @@ export const AD_FORMATS: FormatPreset[] = [
     shortLabel: "Banner",
     width: 1920,
     height: 600,
-    use: "Website hero or promo bar",
+    use: "Your website hero or promo bar",
   },
 ];
 
 export const CUSTOM_FORMAT_KEY = "custom";
 
 export const LAYOUT_OPTIONS = [
-  { value: "centered", label: "Centered", hint: "Classic poster with stacked, centered copy." },
-  { value: "split_left", label: "Split Left", hint: "Copy on the left, product & visual on the right." },
-  { value: "split_right", label: "Split Right", hint: "Product on the left, copy on the right." },
-  { value: "bottom_band", label: "Bottom Band", hint: "Full-bleed visual with a solid copy panel." },
-  { value: "minimal", label: "Minimal", hint: "Editorial text column with a clean product card." },
+  { value: "centered", label: "Centered", hint: "Classic poster with stacked, centered text." },
+  { value: "split_left", label: "Split Left", hint: "Text on the left, product and visual on the right." },
+  { value: "split_right", label: "Split Right", hint: "Product on the left, text on the right." },
+  { value: "bottom_band", label: "Bottom Band", hint: "Full-bleed visual with a solid panel for text." },
+  { value: "minimal", label: "Minimal", hint: "Simple text column with a clean product card." },
 ] as const;
 
 export const LOGO_POSITIONS = [
@@ -184,15 +184,15 @@ export const IMAGE_POSITIONS = [
 ] as const;
 
 export const BACKGROUND_MODES = [
-  { value: "image", label: "AI background", hint: "Use the generated scene." },
-  { value: "solid", label: "Solid color", hint: "Flat brand color." },
+  { value: "image", label: "AI background", hint: "Use the generated image." },
+  { value: "solid", label: "Solid color", hint: "One flat brand color." },
   { value: "gradient", label: "Gradient", hint: "Blend two brand colors." },
 ] as const;
 
 export const FONT_FAMILIES = [
-  { value: "sans", label: "Sans", hint: "Poppins — clean & modern" },
-  { value: "display", label: "Display", hint: "Poppins ExtraBold — bold headlines" },
-  { value: "serif", label: "Serif", hint: "DejaVu Serif — editorial" },
+  { value: "sans", label: "Sans", hint: "Poppins for a clean, modern look" },
+  { value: "display", label: "Display", hint: "Poppins ExtraBold for bold headlines" },
+  { value: "serif", label: "Serif", hint: "DejaVu Serif for an editorial feel" },
 ] as const;
 
 export const SUGGESTED_BRAND_PALETTES: { name: string; colors: string[] }[] = [
@@ -214,65 +214,65 @@ export const MAX_PIXEL_AREA = 25_000_000;
 export const HOW_IT_WORKS = [
   {
     step: "01",
-    title: "Share your business",
+    title: "Tell us about your business",
     description:
-      "Paste your website URL or enter your business details manually, and upload your logo or product photos if you have them.",
+      "Paste your website link or enter your details yourself. Add your logo or product photos if you have them.",
   },
   {
     step: "02",
-    title: "AI understands your brand",
+    title: "We learn what you do",
     description:
-      "Our website analyzer and business agent extract your positioning, audience, services and brand colors — without inventing facts.",
+      "We read your website and pull out your services, audience and brand colors. If something isn't clear, we leave it out.",
   },
   {
     step: "03",
-    title: "Strategy & copy are written",
+    title: "You get a plan and real copy",
     description:
-      "A category-aware marketing strategist sets the direction, then a copywriter drafts distinct headline, description and CTA variations.",
+      "Your plan sets the direction, then you get a few options for the headline, description and call to action, all written for your business.",
   },
   {
     step: "04",
-    title: "Ads are designed, refined & exported",
+    title: "Your ads are built and saved",
     description:
-      "Original imagery is generated, composed with crisp typography by Pillow, and made fully editable with version history and PNG/JPG export.",
+      "We create the visuals, lay out the text and images, and let you edit any detail. Every change is saved as a version, and you can download PNG or JPG.",
   },
 ];
 
 export const CAPABILITIES = [
   {
     icon: "Globe",
-    title: "Website intelligence",
+    title: "We read your website carefully",
     description:
-      "Respectful crawling reads your pages, discovers your brand colors, logo and social links — behind SSRF and robots.txt safeguards.",
+      "Our reader checks your public pages for your services, logo, brand colors and social links. It respects robots.txt and blocks private network addresses.",
   },
   {
     icon: "BrainCircuit",
-    title: "Category-aware strategy",
+    title: "A plan made for your industry",
     description:
-      "The strategist adapts messaging and visuals to your industry, whether you run a café, SaaS product, clinic or retail store.",
+      "A café and a software company shouldn't get the same pitch. The plan changes to fit how your industry talks to customers.",
   },
   {
     icon: "PenLine",
-    title: "Multiple copy variations",
+    title: "A few copy options to pick from",
     description:
-      "Every generation writes distinct ad concepts with headline, supporting line, description, tagline, CTA, caption and hashtags.",
+      "Each run gives you a few ad options, each with a headline, supporting line, description, tagline, call to action, caption and hashtags.",
   },
   {
     icon: "Palette",
-    title: "Original AI visuals",
+    title: "Original visuals",
     description:
-      "Unique scene backgrounds are generated from your brand palette, then finished with crisp typography, logo and product composition.",
+      "Every ad gets its own generated background based on your brand colors, laid out with your copy, logo and product photos.",
   },
   {
     icon: "LayoutTemplate",
-    title: "Pixel-accurate formats",
+    title: "Sizes for the places people look",
     description:
-      "Five ready-made formats for Instagram, Facebook, LinkedIn and websites — plus custom sizes from 320 to 4096 pixels.",
+      "Choose from five ready-made sizes for Instagram, Facebook, LinkedIn and websites, or enter your own from 320 to 4096 pixels.",
   },
   {
     icon: "History",
-    title: "Full control & history",
+    title: "You stay in control",
     description:
-      "Edit copy, colors, fonts, layout, logo and product placement. Every edit and regeneration keeps restorable versions of your work.",
+      "Change the copy, colors, fonts, layout, logo or product placement. Every edit and new background is saved as a version you can go back to.",
   },
 ];

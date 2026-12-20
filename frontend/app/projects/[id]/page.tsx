@@ -129,7 +129,7 @@ export default function ProjectPage() {
         setError(null);
       } catch (err) {
         if (silent) return;
-        setError(err instanceof ApiError ? err : new ApiError("We could not load this project. Please try again.", "ERROR", 0));
+        setError(err instanceof ApiError ? err : new ApiError("We couldn't load this project. Please try again.", "ERROR", 0));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -175,7 +175,7 @@ export default function ProjectPage() {
   const handleDelete = async () => {
     if (!project) return;
     const confirmed = window.confirm(
-      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and all generated ads. This cannot be undone.`,
+      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and every ad in it. This can't be undone.`,
     );
     if (!confirmed) return;
     setDeleting(true);
@@ -184,7 +184,7 @@ export default function ProjectPage() {
       await api.deleteProject(project.id);
       router.push("/projects");
     } catch (err) {
-      setRefreshError(err instanceof ApiError ? err.message : "The project could not be deleted.");
+      setRefreshError(err instanceof ApiError ? err.message : "That project couldn't be deleted.");
       setDeleting(false);
     }
   };
@@ -264,7 +264,7 @@ export default function ProjectPage() {
             <EmptyState
               icon={Sparkles}
               title="This project doesn't have a business profile yet"
-              description={`“${project.name}” is a draft. Create a business profile through the website analyzer or the manual form, and your analysis, strategy and ads will appear here.`}
+              description={`“${project.name}” is a draft. Add a business profile through the website reader or the manual form, and your profile, plan and ads will show up here.`}
               action={
                 <Link href="/create" className={buttonClass("primary", "md")}>
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -309,7 +309,7 @@ export default function ProjectPage() {
               <Badge tone={status.tone} dot>
                 {status.label}
               </Badge>
-              <Badge tone="slate">{project.source === "url" ? "Website analysis" : "Manual profile"}</Badge>
+              <Badge tone="slate">{project.source === "url" ? "From website" : "Manual entry"}</Badge>
             </div>
             <h1 className="mt-3 break-words font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               {profile.business_name}
@@ -334,12 +334,12 @@ export default function ProjectPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link href={`/projects/${project.id}/generate`} className={buttonClass("primary", "md")}>
               <Wand2 className="h-4.5 w-4.5" aria-hidden="true" />
-              Generate Advertisements
+              Create Ads
             </Link>
             {project.ads.length > 0 ? (
               <Link href={`/projects/${project.id}/results`} className={buttonClass("secondary", "md")}>
                 <Images className="h-4.5 w-4.5 text-brand-600" aria-hidden="true" />
-                View results
+                View ads
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
                   {project.completed_ads}/{project.ad_count}
                 </span>
@@ -349,7 +349,7 @@ export default function ProjectPage() {
         </div>
 
         {refreshError ? (
-          <Alert tone="error" title="Action failed">
+          <Alert tone="error" title="That didn't work">
             {refreshError}
           </Alert>
         ) : null}
@@ -371,17 +371,17 @@ export default function ProjectPage() {
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="project-ads-heading" className="font-display text-xl font-bold text-slate-900">
-                Advertisements in this project
+                Ads in this project
               </h2>
               <p className="mt-1 text-sm text-slate-500">
                 {project.ads.length > 0
-                  ? `${pluralize(project.ad_count, "advertisement")} · ${project.completed_ads} ready`
-                  : "No advertisements generated yet for this business."}
+                  ? `${pluralize(project.ad_count, "ad")} · ${project.completed_ads} ready`
+                  : "No ads yet for this business."}
               </p>
             </div>
             {project.ads.length > 0 ? (
               <Link href={`/projects/${project.id}/results`} className={buttonClass("ghost", "sm")}>
-                Open results gallery
+                View all ads
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             ) : null}
@@ -397,16 +397,16 @@ export default function ProjectPage() {
                     Next step
                   </span>
                   <h3 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-balance sm:text-3xl">
-                    Your profile is ready. Let&apos;s design your first advertisements.
+                    Your profile is ready. Let&apos;s design your first ad.
                   </h3>
                   <p className="mt-2.5 text-sm leading-relaxed text-slate-300 sm:text-[15px]">
-                    Pick an ad type, platform, visual style and format. AdGenius writes distinct copy variations and
-                    composes each design with your colors, logo and images.
+                    Pick an ad type, platform, style and size. We&apos;ll write a few copy options and build each
+                    design with your colors, logo and images.
                   </p>
                 </div>
                 <Link href={`/projects/${project.id}/generate`} className={buttonClass("primary", "lg", "h-12 shrink-0 px-6 text-base")}>
                   <Wand2 className="h-5 w-5" aria-hidden="true" />
-                  Create Advertisements
+                  Create Ads
                 </Link>
               </div>
             </Card>
@@ -424,7 +424,7 @@ export default function ProjectPage() {
           <div>
             <p className="text-sm font-semibold text-slate-700">Delete this project</p>
             <p className="mt-0.5 text-xs text-slate-500">
-              Permanently removes the business profile, strategy and {pluralize(project.ad_count, "advertisement")}.
+              Permanently deletes the business profile, plan and {pluralize(project.ad_count, "ad")}.
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={handleDelete} loading={deleting} leftIcon={deleting ? undefined : Trash2} className="text-rose-600 hover:bg-rose-50 hover:text-rose-700">
@@ -466,13 +466,13 @@ function StrategyCard({
     setNotice(null);
     try {
       await onRefresh();
-      setNotice({ tone: "success", message: "Advertising strategy refreshed with the latest AI direction." });
+      setNotice({ tone: "success", message: "Your ad plan has been refreshed." });
     } catch (err) {
       const apiError = err instanceof ApiError ? err : null;
       const hint = apiError ? errorHint(apiError.code) : null;
       setNotice({
         tone: "error",
-        message: `${apiError?.message || "The strategy could not be refreshed. Please try again."}${hint ? ` ${hint}` : ""}`,
+        message: `${apiError?.message || "We couldn't refresh your ad plan. Please try again."}${hint ? ` ${hint}` : ""}`,
       });
     } finally {
       setRefreshing(false);
@@ -482,7 +482,7 @@ function StrategyCard({
   const reasons = [
     { icon: Palette, label: "Visual direction", value: visualDirection },
     { icon: PenLine, label: "Headline direction", value: headlineDirection },
-    { icon: MousePointerClick, label: "CTA recommendation", value: ctaRecommendation },
+    { icon: MousePointerClick, label: "Suggested call to action", value: ctaRecommendation },
   ].filter((item) => item.value);
 
   return (
@@ -499,8 +499,8 @@ function StrategyCard({
               <Target className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-300">AI Marketing Strategist</p>
-              <h2 className="font-display text-lg font-bold">Advertising strategy</h2>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-sky-300">How we&apos;ll promote you</p>
+              <h2 className="font-display text-lg font-bold">Your ad plan</h2>
             </div>
           </div>
           <Button
@@ -509,7 +509,7 @@ function StrategyCard({
             onClick={handleRefresh}
             loading={refreshing}
             leftIcon={refreshing ? undefined : RefreshCw}
-            aria-label="Refresh advertising strategy"
+            aria-label="Refresh your ad plan"
             className="shrink-0 px-3"
           >
             <span className="hidden sm:inline">Refresh</span>
@@ -526,7 +526,7 @@ function StrategyCard({
           <div className="mt-6">
             <p className="text-sm leading-relaxed text-slate-300">
               {profile.suggested_advertising_strategy ||
-                "No structured strategy yet. Generate one from your business profile to guide your ads."}
+                "No ad plan yet. Refresh to get one."}
             </p>
             <Button
               variant="primary"
@@ -536,7 +536,7 @@ function StrategyCard({
               loading={refreshing}
               leftIcon={refreshing ? undefined : Sparkles}
             >
-              Generate strategy
+              Create plan
             </Button>
           </div>
         ) : (
@@ -592,7 +592,7 @@ function StrategyCard({
               <div>
                 <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
                   <LayoutTemplate className="h-3.5 w-3.5" aria-hidden="true" />
-                  Recommended ad types
+                  Suggested ad types
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {recommendedTypes.map((item) => (
@@ -648,9 +648,9 @@ function BrandKitCard({
           <Palette className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <h2 className="font-display text-lg font-bold text-slate-900">Brand kit &amp; assets</h2>
+          <h2 className="font-display text-lg font-bold text-slate-900">Brand kit</h2>
           <p className="mt-0.5 text-[13px] leading-relaxed text-slate-500">
-            Colors, logo and imagery used when composing your ads.
+            Colors, logo and images we use when building your ads.
           </p>
         </div>
       </div>
@@ -697,14 +697,14 @@ function BrandKitCard({
           </div>
         ) : (
           <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-4 text-[13px] leading-relaxed text-slate-500">
-            No images uploaded. Ads will rely on AI-generated backgrounds, your brand colors and typography.
+            No images uploaded yet. Ads will use generated backgrounds, your brand colors and fonts.
           </div>
         )}
       </div>
 
       {hasContact ? (
         <div className="mt-5 border-t border-slate-100 pt-5">
-          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Discovered details</p>
+          <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Website and contact details</p>
           <ul className="space-y-2 text-[13px]">
             {identity.website ? (
               <li className="flex items-center gap-2 text-slate-600">
@@ -755,9 +755,9 @@ function SourceNotesCard({ notes, source }: { notes: AnalysisNotes; source: stri
           <FileText className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <h2 className="font-display text-lg font-bold text-slate-900">Analysis notes</h2>
+          <h2 className="font-display text-lg font-bold text-slate-900">What we found</h2>
           <p className="mt-0.5 text-[13px] text-slate-500">
-            {source === "url" ? "What the website analyzer found and how it behaved." : "How this profile was created."}
+            {source === "url" ? "Pages we read and anything worth knowing about how the site responded." : "How this profile was created."}
           </p>
         </div>
       </div>
@@ -765,7 +765,7 @@ function SourceNotesCard({ notes, source }: { notes: AnalysisNotes; source: stri
       {notes.pages.length > 0 ? (
         <div className="mt-4">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            Pages analyzed ({notes.pages.length})
+            Pages read ({notes.pages.length})
           </p>
           <ul className="space-y-1.5">
             {notes.pages.map((page) => (
@@ -825,7 +825,7 @@ function AdMiniCard({ ad, projectId }: { ad: Ad; projectId: string }) {
                 <p className="text-xs font-medium text-slate-500">{ad.status_message || "Working on your ad…"}</p>
               </>
             ) : (
-              <p className="text-xs font-medium text-rose-600">{ad.error || "Generation failed"}</p>
+              <p className="text-xs font-medium text-rose-600">{ad.error || "Couldn't create this ad"}</p>
             )}
           </div>
         )}
@@ -851,7 +851,7 @@ function AdMiniCard({ ad, projectId }: { ad: Ad; projectId: string }) {
             <>
               <Link href={`/ads/${ad.id}/edit`} className={buttonClass("secondary", "sm", "flex-1")}>
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Customize
+                Edit ad
               </Link>
               <a
                 href={api.downloadUrl(ad.id, "png")}
@@ -864,7 +864,7 @@ function AdMiniCard({ ad, projectId }: { ad: Ad; projectId: string }) {
             </>
           ) : (
             <Link href={`/projects/${projectId}/results`} className={buttonClass("secondary", "sm", "flex-1")}>
-              {ad.status === "failed" ? "Open results to retry" : "View progress"}
+              {ad.status === "failed" ? "Open results to try again" : "View progress"}
             </Link>
           )}
         </div>

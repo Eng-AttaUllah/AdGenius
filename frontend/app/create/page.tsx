@@ -44,13 +44,13 @@ export default function CreatePage() {
 
   const handleAnalyzeUrl = async (url: string) => {
     setBusy({
-      title: "Analyzing your website",
-      subtitle: "Reading public pages and building your business profile.",
+      title: "Reading your website",
+      subtitle: "Checking your public pages and putting together your business profile.",
       steps: [
-        "Fetching public pages safely",
-        "Extracting brand colors, logo & content",
-        "Understanding your business with AI",
-        "Drafting your advertising strategy",
+        "Fetching your public pages safely",
+        "Collecting your colors, logo and content",
+        "Understanding what your business offers",
+        "Drafting your ad plan",
       ],
     });
     try {
@@ -65,11 +65,11 @@ export default function CreatePage() {
   const handleCreateManual = async (payload: CreateProfilePayload) => {
     setBusy({
       title: "Building your business profile",
-      subtitle: "Structuring your details and shaping a campaign direction.",
+      subtitle: "Putting your details together and shaping your ad plan.",
       steps: [
-        "Structuring your business profile",
-        "Writing your advertising strategy",
-        "Preparing your workspace",
+        "Organizing your business details",
+        "Writing your ad plan",
+        "Setting up your workspace",
       ],
     });
     try {
@@ -97,19 +97,19 @@ export default function CreatePage() {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Create Advertisement</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Create an Ad</p>
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               Let&apos;s learn about your business
             </h1>
             <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
-              Start with your website URL for automatic brand discovery, or enter your business information
-              manually. Either way, you&apos;ll review and edit the profile before generating ads.
+              Start with your website link and we&apos;ll pull out the basics, or enter your details yourself. Either
+              way, you can review and edit the profile before making ads.
             </p>
           </div>
         </div>
 
         {aiConfigured === false ? (
-          <Alert tone="warning" title="AI engine not configured yet">
+          <Alert tone="warning" title="AI features aren't set up yet">
             <span>
               Add <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">OPENAI_API_KEY</code> to{" "}
               <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">backend/.env</code> and restart
@@ -126,13 +126,13 @@ export default function CreatePage() {
             onChange={setTab}
             className="w-full sm:w-auto"
             options={[
-              { value: "url", label: "Website URL", icon: Globe },
-              { value: "manual", label: "Manual Business Info", icon: Building2 },
+              { value: "url", label: "Website link", icon: Globe },
+              { value: "manual", label: "Enter details", icon: Building2 },
             ]}
           />
         </div>
 
-        <div role="tabpanel" aria-label={tab === "url" ? "Website URL" : "Manual Business Info"}>
+        <div role="tabpanel" aria-label={tab === "url" ? "Website link" : "Enter details"}>
           {tab === "url" ? (
             <UrlAnalyzer onSubmit={handleAnalyzeUrl} busy={busy !== null} />
           ) : (
@@ -186,7 +186,7 @@ export default function CreatePage() {
               ))}
             </ul>
             <p className="mt-5 text-xs text-slate-400">
-              This can take up to a minute. Please keep this tab open.
+              This can take up to a minute. Keep this tab open while it finishes.
             </p>
           </div>
         </div>

@@ -14,7 +14,7 @@ import type { ProjectSummary } from "@/types";
 const STATUS_FILTERS = [
   { value: "all", label: "All statuses" },
   { value: "profile_ready", label: "Profile ready" },
-  { value: "generating", label: "Generating" },
+  { value: "generating", label: "Creating" },
   { value: "completed", label: "Ads ready" },
   { value: "draft", label: "Draft" },
   { value: "failed", label: "Needs attention" },
@@ -36,7 +36,7 @@ export default function ProjectsPage() {
       const list = await api.listProjects();
       setProjects(list);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "We could not load your projects. Please try again.");
+      setError(err instanceof ApiError ? err.message : "We couldn't load your projects. Try again.");
     } finally {
       setLoading(false);
     }
@@ -60,7 +60,7 @@ export default function ProjectsPage() {
 
   const handleDelete = async (project: ProjectSummary) => {
     const confirmed = window.confirm(
-      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and all generated ads. This cannot be undone.`,
+      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and every ad in it. This can't be undone.`,
     );
     if (!confirmed) return;
     setDeletingId(project.id);
@@ -69,7 +69,7 @@ export default function ProjectsPage() {
       await api.deleteProject(project.id);
       setProjects((current) => current?.filter((item) => item.id !== project.id) ?? current);
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "The project could not be deleted. Please try again.");
+      setActionError(err instanceof ApiError ? err.message : "That project couldn't be deleted. Please try again.");
     } finally {
       setDeletingId(null);
     }
@@ -87,8 +87,7 @@ export default function ProjectsPage() {
             Projects
           </h1>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600">
-            Every business you analyze or add manually gets its own workspace with a profile, strategy, ads and
-            version history.
+            Each business you add gets its own space, with a profile, plan, ads and version history.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
@@ -103,7 +102,7 @@ export default function ProjectsPage() {
           </Button>
           <Link href="/create" className={buttonClass("primary", "md")}>
             <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-            Create Advertisement
+            Create Ad
           </Link>
         </div>
       </div>
@@ -111,7 +110,7 @@ export default function ProjectsPage() {
       {error ? (
         <Alert
           tone="error"
-          title="Could not load projects"
+          title="Couldn't load projects"
           action={
             <Button variant="secondary" size="sm" onClick={load}>
               Try again
@@ -124,7 +123,7 @@ export default function ProjectsPage() {
       {actionError ? (
         <Alert
           tone="error"
-          title="Action failed"
+          title="That didn't work"
           action={
             <button
               type="button"
@@ -196,7 +195,7 @@ export default function ProjectsPage() {
         <EmptyState
           icon={FolderKanban}
           title="No projects yet"
-          description="Create your first project by analyzing a website or entering your business details manually."
+          description="Start your first one by checking a website or entering your business details yourself."
           action={
             <Link href="/create" className={buttonClass("primary", "md")}>
               <Plus className="h-4.5 w-4.5" aria-hidden="true" />
@@ -208,8 +207,8 @@ export default function ProjectsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="No projects match your filters"
-          description="Try a different search term or reset the status filter."
+          title="No projects match those filters"
+          description="Try a different search or reset the status filter."
           action={
             hasFilters ? (
               <Button

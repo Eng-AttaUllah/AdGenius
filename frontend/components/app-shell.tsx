@@ -28,7 +28,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/create",
-    label: "Create Advertisement",
+    label: "Create Ad",
     icon: Wand2,
     match: (pathname) => pathname === "/create",
   },
@@ -66,7 +66,7 @@ function HealthPanel({ health, dark = true }: { health: HealthState; dark?: bool
     return (
       <div className="flex items-center gap-2.5 text-sm text-slate-400">
         <span className="h-2 w-2 animate-pulse rounded-full bg-slate-500" aria-hidden="true" />
-        Checking AI engine…
+        Checking connection…
       </div>
     );
   }
@@ -79,10 +79,10 @@ function HealthPanel({ health, dark = true }: { health: HealthState; dark?: bool
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-400" />
           </span>
-          Backend offline
+          Server offline
         </div>
         <p className={cn("mt-1.5 text-xs leading-relaxed", dark ? "text-slate-400" : "text-slate-500")}>
-          The dashboard is running, but the FastAPI server could not be reached.
+          The dashboard is running, but the API server isn&apos;t responding.
         </p>
       </div>
     );
@@ -93,12 +93,12 @@ function HealthPanel({ health, dark = true }: { health: HealthState; dark?: bool
       <div>
         <div className="flex items-center gap-2.5 text-sm font-semibold text-amber-300">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          AI key needed
+          API key needed
         </div>
         <p className={cn("mt-1.5 text-xs leading-relaxed", dark ? "text-slate-400" : "text-slate-500")}>
           Add <code className="rounded bg-white/10 px-1 py-0.5 text-[11px] text-amber-200">OPENAI_API_KEY</code> to the
-          backend <code className="rounded bg-white/10 px-1 py-0.5 text-[11px] text-amber-200">.env</code> and restart
-          the API.
+          backend <code className="rounded bg-white/10 px-1 py-0.5 text-[11px] text-amber-200">.env</code> file and
+          restart the API.
         </p>
       </div>
     );
@@ -111,7 +111,7 @@ function HealthPanel({ health, dark = true }: { health: HealthState; dark?: bool
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-50" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
         </span>
-        AI engine connected
+        Connected
       </div>
       {health.data ? (
         <p className={cn("mt-1.5 truncate text-xs", dark ? "text-slate-400" : "text-slate-500")}>
@@ -166,7 +166,7 @@ function SidebarContent({
           )}
         >
           <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-          New Advertisement
+          New Ad
         </Link>
 
         <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Workspace</p>
@@ -206,7 +206,7 @@ function SidebarContent({
         <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Workflow</p>
           <ol className="mt-3 space-y-2.5 text-[13px] text-slate-400">
-            {["Describe your business", "Review the AI strategy", "Generate ad variations", "Customize & export"].map(
+            {["Tell us about your business", "Review the plan and copy", "Create the ads", "Edit and download"].map(
               (step, index) => (
                 <li key={step} className="flex items-center gap-2.5">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-sky-300">

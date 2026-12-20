@@ -53,13 +53,13 @@ const AD_TYPE_ICONS: Record<string, LucideIcon> = {
 };
 
 const AD_TYPE_HINTS: Record<string, string> = {
-  "Promotional Poster": "Announce your business with a bold hero message.",
-  "Product Advertisement": "Put a specific product front and center.",
-  "Business Advertisement": "Introduce your brand, story and location.",
-  "Social Media Advertisement": "Scroll-stopping creative for feeds and stories.",
-  "Website Banner": "A wide banner for your site's hero or promo bar.",
+  "Promotional Poster": "Get the word out with one bold message.",
+  "Product Advertisement": "Put one product front and center.",
+  "Business Advertisement": "Introduce your business, its story and location.",
+  "Social Media Advertisement": "Clear visuals for feeds and stories.",
+  "Website Banner": "A wide banner for your homepage or promo bar.",
   "Sale Advertisement": "Promote an offer you have already confirmed.",
-  "Service Advertisement": "Highlight a service and drive inquiries.",
+  "Service Advertisement": "Highlight a service and get more inquiries.",
 };
 
 function pickInitialStyle(profile: BusinessProfile): string {
@@ -121,7 +121,7 @@ export default function GeneratePage() {
       const detail = await api.getProject(projectId);
       setProject(detail);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err : new ApiError("We could not load this project.", "ERROR", 0));
+      setLoadError(err instanceof ApiError ? err : new ApiError("We couldn't load this project.", "ERROR", 0));
     } finally {
       setLoading(false);
     }
@@ -207,7 +207,7 @@ export default function GeneratePage() {
       await api.generateAds(payload);
       router.push(`/projects/${project.id}/results`);
     } catch (err) {
-      setSubmitError(err instanceof ApiError ? err : new ApiError("We could not start generation. Please try again.", "ERROR", 0));
+      setSubmitError(err instanceof ApiError ? err : new ApiError("We couldn't start creating your ads. Please try again.", "ERROR", 0));
       setSubmitting(false);
     }
   };
@@ -262,7 +262,7 @@ export default function GeneratePage() {
           <EmptyState
             icon={Sparkles}
             title="Add your business information first"
-            description="Advertisements are generated from your business profile and strategy. Create one and come back here."
+            description="Ads are built from your business profile and plan. Create one, then come back here."
             action={
               <Link href="/create" className={buttonClass("primary", "md")}>
                 Create a business profile
@@ -296,14 +296,14 @@ export default function GeneratePage() {
 
         {/* Header */}
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Advertisement Generation</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Create Ads</p>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Create your advertisements
+            Create your ads
           </h1>
           <p className="mt-2.5 max-w-3xl text-[15px] leading-relaxed text-slate-600">
-            Choose the campaign, format and visual style. The copywriter will draft {variations} distinct{" "}
-            {variations === 1 ? "concept" : "concepts"}, then each ad receives its own AI-generated background and a
-            composed design using your brand kit.
+            Pick the goal, size and visual style. We&apos;ll write {variations} different{" "}
+            {variations === 1 ? "ad option" : "ad options"}, then build each with its own generated background and
+            layout using your brand kit.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Badge tone="blue">{profile.business_name}</Badge>
@@ -313,14 +313,14 @@ export default function GeneratePage() {
                 href={`/projects/${project.id}/results`}
                 className="text-xs font-semibold text-brand-700 underline-offset-2 hover:underline"
               >
-                {project.ads.length} existing {project.ads.length === 1 ? "advertisement" : "advertisements"} — view results
+                View existing {project.ads.length === 1 ? "ad" : "ads"} ({project.ads.length})
               </Link>
             ) : null}
           </div>
         </div>
 
         {submitError ? (
-          <Alert tone="error" title="Generation could not start">
+          <Alert tone="error" title="Couldn't start creating your ads">
             <p>{submitError.message}</p>
             {errorHintText ? <p className="mt-1.5 text-[13px] opacity-90">{errorHintText}</p> : null}
           </Alert>
@@ -336,14 +336,14 @@ export default function GeneratePage() {
                 </span>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-600">Step 1</p>
-                  <h2 className="font-display text-lg font-bold text-slate-900">Campaign</h2>
-                  <p className="mt-0.5 text-sm text-slate-500">What are we making, for whom, and where will it run?</p>
+                  <h2 className="font-display text-lg font-bold text-slate-900">Ad details</h2>
+                  <p className="mt-0.5 text-sm text-slate-500">What do you want to make, who is it for and where will it run?</p>
                 </div>
               </div>
 
               <div className="mt-6">
                 <p className="mb-2.5 text-sm font-medium text-slate-800">
-                  Advertisement type<span className="ml-0.5 text-rose-500">*</span>
+                  Ad type<span className="ml-0.5 text-rose-500">*</span>
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {AD_TYPES.map((type) => {
@@ -397,7 +397,7 @@ export default function GeneratePage() {
                     ))}
                   </Select>
                 </Field>
-                <Field label="Marketing objective" htmlFor="objective">
+                <Field label="Marketing goal" htmlFor="objective">
                   <Select id="objective" value={objective} onChange={(event) => setObjective(event.target.value)}>
                     {MARKETING_OBJECTIVES.map((item) => (
                       <option key={item} value={item}>
@@ -407,7 +407,7 @@ export default function GeneratePage() {
                   </Select>
                 </Field>
                 <Field
-                  label="Target audience"
+                  label="Who you want to reach"
                   htmlFor="audience"
                   hint="Separate with commas"
                   className="sm:col-span-2"
@@ -430,27 +430,27 @@ export default function GeneratePage() {
                   </Select>
                 </Field>
                 <div>
-                  <p className="mb-1.5 text-sm font-medium text-slate-800">Number of variations</p>
+                  <p className="mb-1.5 text-sm font-medium text-slate-800">How many ads</p>
                   <div className="flex h-11 items-center justify-between rounded-xl border border-slate-200 bg-white px-2 shadow-sm">
                     <button
                       type="button"
                       onClick={() => setVariations((value) => Math.max(1, value - 1))}
                       disabled={variations <= 1}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-35"
-                      aria-label="Decrease number of variations"
+                      aria-label="One fewer ad"
                     >
                       <Minus className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <span className="flex items-baseline gap-1.5 text-sm font-semibold text-slate-900" aria-live="polite">
                       <span className="font-display text-lg font-extrabold tabular-nums">{variations}</span>
-                      {variations === 1 ? "variation" : "variations"}
+                      {variations === 1 ? "ad" : "ads"}
                     </span>
                     <button
                       type="button"
                       onClick={() => setVariations((value) => Math.min(5, value + 1))}
                       disabled={variations >= 5}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-35"
-                      aria-label="Increase number of variations"
+                      aria-label="One more ad"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -458,7 +458,7 @@ export default function GeneratePage() {
                 </div>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                Choose 1–5 variations. Each one gets its own headline, description, call to action, caption and AI-designed visual.
+                Pick 1 to 5 ads. Each one gets its own headline, description, call to action, caption and visual.
               </p>
             </Card>
 
@@ -470,14 +470,14 @@ export default function GeneratePage() {
                 </span>
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-600">Step 2</p>
-                  <h2 className="font-display text-lg font-bold text-slate-900">Format &amp; visual style</h2>
-                  <p className="mt-0.5 text-sm text-slate-500">Pick where the ad will run and the look you want.</p>
+                  <h2 className="font-display text-lg font-bold text-slate-900">Size and visual style</h2>
+                  <p className="mt-0.5 text-sm text-slate-500">Choose where the ad will run and how it should look.</p>
                 </div>
               </div>
 
               <div className="mt-6">
                 <p className="mb-2.5 text-sm font-medium text-slate-800">
-                  Format<span className="ml-0.5 text-rose-500">*</span>
+                  Size<span className="ml-0.5 text-rose-500">*</span>
                 </p>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {AD_FORMATS.map((format) => {
@@ -551,7 +551,7 @@ export default function GeneratePage() {
                         Custom size
                       </span>
                       <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
-                        Any dimensions from 320×320 to 4096×4096 px (up to 25 megapixels).
+                        Any size from 320×320 to 4096×4096 px (up to 25 megapixels).
                       </span>
                     </span>
                     {isCustom ? (
@@ -596,7 +596,7 @@ export default function GeneratePage() {
                       <p className="mt-2.5 text-xs font-medium text-rose-600">{dimensionError}</p>
                     ) : (
                       <p className="mt-2.5 text-xs text-slate-500">
-                        Output size: <span className="font-semibold text-slate-700">{formatDimensions(width, height)}</span>. The layout engine adapts automatically.
+                        Output size: <span className="font-semibold text-slate-700">{formatDimensions(width, height)}</span>. The layout adjusts to fit automatically.
                       </p>
                     )}
                   </div>
@@ -654,7 +654,7 @@ export default function GeneratePage() {
           <aside className="min-w-0 space-y-5 xl:sticky xl:top-6">
             <Card className="p-6">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-lg font-bold text-slate-900">Campaign summary</h2>
+                <h2 className="font-display text-lg font-bold text-slate-900">Summary</h2>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                   {variations} {variations === 1 ? "ad" : "ads"}
@@ -685,11 +685,11 @@ export default function GeneratePage() {
               <dl className="mt-5 space-y-3 text-sm">
                 <SummaryRow label="Type" value={adType} />
                 <SummaryRow label="Platform" value={platform} />
-                <SummaryRow label="Format" value={`${preset?.label ?? "Custom"} · ${formatDimensions(width, height)}`} />
+                <SummaryRow label="Size" value={`${preset?.label ?? "Custom"} · ${formatDimensions(width, height)}`} />
                 <SummaryRow label="Visual style" value={visualStyle} />
-                <SummaryRow label="Objective" value={objective} />
+                <SummaryRow label="Goal" value={objective} />
                 <SummaryRow label="Language" value={language} />
-                <SummaryRow label="Variations" value={`${variations} unique ${variations === 1 ? "ad" : "ads"}`} />
+                <SummaryRow label="Ads" value={`${variations} ${variations === 1 ? "ad" : "ads"}`} />
               </dl>
 
               {isCustom && dimensionError ? (
@@ -706,11 +706,11 @@ export default function GeneratePage() {
                 leftIcon={submitting ? undefined : Wand2}
                 className="mt-6 h-12 w-full text-[15px] sm:h-12"
               >
-                {submitting ? "Generating…" : variations === 1 ? "Generate Advertisement" : `Generate ${variations} Advertisements`}
+                {submitting ? "Creating…" : variations === 1 ? "Create Ad" : `Create ${variations} Ads`}
               </Button>
               <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">
-                Copy is written first, then each ad&apos;s visual is generated in the background. You&apos;ll watch
-                progress live on the results page.
+                We write the copy first, then build each visual in the background. You&apos;ll see progress on the
+                results page.
               </p>
             </Card>
 
@@ -719,15 +719,15 @@ export default function GeneratePage() {
               <ul className="mt-3.5 space-y-3 text-[13px] leading-relaxed text-slate-600">
                 <li className="flex gap-2.5">
                   <PenLine className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                  Distinct headline, description, tagline, CTA, caption and hashtags for every variation.
+                  A different headline, description, tagline, call to action, caption and hashtags for every ad.
                 </li>
                 <li className="flex gap-2.5">
                   <ImageIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                  Original AI-generated backgrounds without baked-in text or logos.
+                  Fresh generated backgrounds with no text or logos built in.
                 </li>
                 <li className="flex gap-2.5">
                   <Layers className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                  Crisp Pillow-composed typography, logo and product imagery in your chosen layout.
+                  Sharp type, your logo and product images laid out in the style you picked.
                 </li>
               </ul>
             </Card>
@@ -741,7 +741,7 @@ export default function GeneratePage() {
           className="fixed inset-0 z-[120] flex items-center justify-center bg-ink/75 p-4 backdrop-blur-sm"
           role="status"
           aria-live="polite"
-          aria-label="Generating advertisements"
+          aria-label="Creating your ads"
         >
           <div className="w-full max-w-md animate-fade-up rounded-3xl bg-white p-7 text-center shadow-lift sm:p-8">
             <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
@@ -749,15 +749,15 @@ export default function GeneratePage() {
               <span className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-brand-600" aria-hidden="true" />
               <Wand2 className="h-6 w-6 text-brand-600" aria-hidden="true" />
             </div>
-            <h2 className="mt-5 font-display text-xl font-bold text-slate-900">Crafting your campaign</h2>
+            <h2 className="mt-5 font-display text-xl font-bold text-slate-900">Creating your ads</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-              This usually takes 10–40 seconds for {variations} {variations === 1 ? "variation" : "variations"}.
+              This usually takes 10–40 seconds for {variations} {variations === 1 ? "ad" : "ads"}.
             </p>
             <ul className="mt-6 space-y-2 text-left">
               {[
-                "Applying your marketing strategy",
-                "Writing distinct copy variations",
-                "Queuing ads for AI visual generation",
+                "Using your business details",
+                "Writing different copy options",
+                "Starting the background images",
               ].map((step, index) => (
                 <li key={step} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 text-sm text-slate-600">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-700">
@@ -768,7 +768,7 @@ export default function GeneratePage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-5 text-xs text-slate-400">Please keep this tab open until the results page appears.</p>
+            <p className="mt-5 text-xs text-slate-400">Keep this tab open until your ads are ready.</p>
           </div>
         </div>
       ) : null}

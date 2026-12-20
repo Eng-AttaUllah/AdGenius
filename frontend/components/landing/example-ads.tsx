@@ -136,34 +136,34 @@ function StudioAd({ className }: { className?: string }) {
             </div>
             <div>
               <div className="text-[2.5cqw] uppercase tracking-[0.14em] text-sky-200/80">Websites</div>
-              <div className="text-[3.6cqw] font-bold">Built to convert</div>
+              <div className="text-[3.6cqw] font-bold">Made to work</div>
             </div>
           </div>
           <div className="absolute bottom-[2%] right-[6%] flex -rotate-2 items-center gap-[2cqw] rounded-[2.6cqw] border border-white/20 bg-[#0b1c45]/85 px-[3.4cqw] py-[2.2cqw] shadow-xl">
             <span className="flex h-[6cqw] w-[6cqw] items-center justify-center rounded-full bg-sky-400/20 text-[3.2cqw]">✦</span>
             <div>
-              <div className="text-[2.4cqw] uppercase tracking-[0.14em] text-sky-200/80">Brand systems</div>
-              <div className="text-[3.3cqw] font-semibold">Clear &amp; consistent</div>
+              <div className="text-[2.4cqw] uppercase tracking-[0.14em] text-sky-200/80">Brand identity</div>
+              <div className="text-[3.3cqw] font-semibold">Clear and consistent</div>
             </div>
           </div>
         </div>
 
         <div className="mt-auto">
           <p className="mb-[3cqw] text-[2.6cqw] font-semibold uppercase tracking-[0.24em] text-sky-300">
-            Strategy · Design · Development
+            Design and development
           </p>
           <h3 className="font-display text-[11.6cqw] font-extrabold leading-[0.96] tracking-[-0.03em]">
-            Ideas that move
+            Websites that work.
             <br />
-            your business
+            Brands people
             <br />
-            <span className="bg-gradient-to-r from-sky-300 to-cyan-200 bg-clip-text text-transparent">forward.</span>
+            <span className="bg-gradient-to-r from-sky-300 to-cyan-200 bg-clip-text text-transparent">remember.</span>
           </h3>
           <p className="mt-[3.4cqw] max-w-[86%] text-[3.2cqw] leading-[1.5] text-slate-300">
-            Digital products and brands designed with clarity, built for growth.
+            We plan, design and build websites and brands for growing businesses.
           </p>
           <div className="mt-[5cqw] inline-flex items-center gap-[2.2cqw] rounded-full bg-white px-[5.2cqw] py-[2.9cqw] text-[3.4cqw] font-bold text-[#0a1634] shadow-lg">
-            Book a free consultation
+            Book a free call
             <span className="text-[4cqw] leading-none">→</span>
           </div>
         </div>
@@ -215,21 +215,21 @@ function BloomAd({ className }: { className?: string }) {
         <div className="mt-auto">
           <p className="mb-[3cqw] inline-flex items-center gap-[2cqw] text-[3cqw] font-semibold uppercase tracking-[0.22em] text-[#68806c]">
             <span className="h-px w-[7cqw] bg-[#68806c]/60" />
-            Daily ritual
+            Everyday care
           </p>
           <h3
             className="text-[12.2cqw] font-semibold leading-[0.98] tracking-[-0.02em] text-[#22382b]"
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
-            Skin, softly
+            Soft skin,
             <br />
-            glowing.
+            every day.
           </h3>
           <p className="mt-[3.4cqw] max-w-[84%] text-[3.25cqw] leading-[1.55] text-[#405748]">
-            Gentle botanical formulas for a calm, everyday glow.
+            Gentle plant-based formulas for a simple daily routine.
           </p>
           <div className="mt-[5cqw] inline-flex items-center gap-[2.2cqw] rounded-full bg-[#22382b] px-[5.4cqw] py-[2.9cqw] text-[3.4cqw] font-semibold text-[#f7f3ea] shadow-lg">
-            Shop the ritual
+            Shop the range
             <span className="text-[4cqw] leading-none">→</span>
           </div>
         </div>

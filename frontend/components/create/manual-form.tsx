@@ -248,7 +248,7 @@ export function ManualBusinessForm({
         setUploadNotice({ tone: "info", message: `Some files were skipped. ${rejected.slice(0, 2).join(" ")}` });
       }
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "We could not upload those images. Please try again.";
+      const message = err instanceof ApiError ? err.message : "We couldn't upload those images. Please try again.";
       setUploadNotice({ tone: "error", message });
     } finally {
       setUploading((current) => ({ ...current, [kind]: false }));
@@ -291,16 +291,16 @@ export function ManualBusinessForm({
       next.category = "Choose the category that fits best.";
     }
     if (description.trim().length < 10) {
-      next.description = "Write at least 10 characters so the AI can understand what your business offers.";
+      next.description = "Write at least 10 characters so we can understand what your business offers.";
     }
     if (brandColors.some((color) => !isValidHex(color))) {
       next.brand_colors = "Every brand color must be a valid hex code such as #0B1F3A.";
     }
-    if (anyUploading) next.uploads = "Please wait for your image uploads to finish.";
-    if (marketingDetails.length > 2000) next.marketing_details = "Keep marketing details under 2,000 characters.";
+    if (anyUploading) next.uploads = "Hold on a moment while your images finish uploading.";
+    if (marketingDetails.length > 2000) next.marketing_details = "Keep this under 2,000 characters.";
     setErrors(next);
     if (Object.keys(next).length > 0) {
-      setSubmitError({ message: "Please fix the highlighted fields before continuing.", hint: null });
+      setSubmitError({ message: "Fix the highlighted fields to continue.", hint: null });
       document.getElementById("manual-form-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
@@ -336,7 +336,7 @@ export function ManualBusinessForm({
           const fieldErrors: Record<string, string> = {};
           for (const field of err.fields) {
             const normalized = field.split(".")[0].replace(/^body\//, "");
-            if (normalized) fieldErrors[normalized] = "Please check this field.";
+            if (normalized) fieldErrors[normalized] = "Check this field.";
           }
           setErrors((current) => ({ ...current, ...fieldErrors }));
         }
@@ -363,7 +363,7 @@ export function ManualBusinessForm({
           step="1"
           icon={Building2}
           title="Business basics"
-          description="Tell us who you are and what you do. Only enter details you know are accurate — the AI never invents offers or claims."
+          description="Tell us who you are and what you do. Only enter details you know are accurate. We never make up offers or claims."
         />
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Business name" htmlFor="business-name" required error={errors.business_name}>
@@ -417,7 +417,7 @@ export function ManualBusinessForm({
                 setDescription(event.target.value);
                 clearError("description");
               }}
-              placeholder="Describe your business, what you offer, what makes you different, and who you serve. The more specific and accurate, the better your ads."
+              placeholder="Describe what you offer, what makes you different and who you serve. The more specific and accurate you are, the better your ads will fit."
               maxLength={5000}
               aria-invalid={Boolean(errors.description)}
               disabled={locked}
@@ -427,7 +427,7 @@ export function ManualBusinessForm({
 
         <div className="mt-5 sm:max-w-md">
           <Field
-            label="Brand tone"
+            label="How your brand sounds"
             htmlFor="brand-tone"
             optional
             hint="e.g. warm, playful, premium"
@@ -450,8 +450,8 @@ export function ManualBusinessForm({
         <SectionTitle
           step="2"
           icon={Sparkles}
-          title="Products, services & audience"
-          description="Add what you sell and who you want to reach. Press Enter or comma after each item."
+          title="Products, services and audience"
+          description="Add what you sell and who you want to reach. Press Enter or a comma after each item."
         />
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Field label="Products" htmlFor="products" optional>
@@ -472,7 +472,7 @@ export function ManualBusinessForm({
               suggestions={["In-store pickup", "Catering", "Private events"]}
             />
           </Field>
-          <Field label="Target audience" htmlFor="audience" optional>
+          <Field label="Who you want to reach" htmlFor="audience" optional>
             <TagInput
               id="audience"
               value={targetAudience}
@@ -481,7 +481,7 @@ export function ManualBusinessForm({
               suggestions={["Local residents", "Young professionals", "Small businesses", "Families"]}
             />
           </Field>
-          <Field label="Unique selling points" htmlFor="usps" optional>
+          <Field label="What sets you apart" htmlFor="usps" optional>
             <TagInput
               id="usps"
               value={sellingPoints}
@@ -503,7 +503,7 @@ export function ManualBusinessForm({
                 rows={3}
                 value={marketingDetails}
                 onChange={(event) => setMarketingDetails(event.target.value)}
-                placeholder="Current promotions, key locations, seasonality, goals for this campaign — only verified facts."
+                placeholder="Current offers, main locations, busy seasons or goals for your ads. Add only details you know are true."
                 maxLength={2000}
                 disabled={locked}
               />
@@ -518,7 +518,7 @@ export function ManualBusinessForm({
           step="3"
           icon={Palette}
           title="Brand colors"
-          description="Pick the colors that feel like your brand. AdGenius uses the first color as primary and the second as accent."
+          description="Pick the colors that feel like your brand. We use the first as the primary color and the second as the accent."
         />
         <div className="mt-6">
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Quick palettes</p>
@@ -597,8 +597,8 @@ export function ManualBusinessForm({
         <SectionTitle
           step="4"
           icon={ImagePlus}
-          title="Logo & business images"
-          description="Optional, but strongly recommended. Your logo, product photos and imagery are composed directly into your ads."
+          title="Logo and business images"
+          description="Optional, but worth adding. We place your logo, product photos and images right into your ads."
         />
         {uploadNotice ? (
           <Alert tone={uploadNotice.tone} className="mt-5">
@@ -614,7 +614,7 @@ export function ManualBusinessForm({
           <UploadBox
             kind="logo"
             label="Logo"
-            description="One PNG with transparent background works best. PNG, JPG or WEBP · up to 12 MB."
+            description="A PNG with a transparent background works best. PNG, JPG or WEBP, up to 12 MB."
             multiple={false}
             assets={assets.logo}
             uploading={uploading.logo}
@@ -626,7 +626,7 @@ export function ManualBusinessForm({
             <UploadBox
               kind="product"
               label="Product photos"
-              description={`Up to ${MAX_UPLOAD_FILES} images · PNG, JPG or WEBP · 12 MB each.`}
+              description={`Up to ${MAX_UPLOAD_FILES} images in PNG, JPG or WEBP, 12 MB each.`}
               multiple
               assets={assets.product}
               uploading={uploading.product}
@@ -637,7 +637,7 @@ export function ManualBusinessForm({
             <UploadBox
               kind="other"
               label="Other business images"
-              description={`Storefront, team, work samples — up to ${MAX_UPLOAD_FILES} images · 12 MB each.`}
+              description={`Storefront, team or work samples. Up to ${MAX_UPLOAD_FILES} images, 12 MB each.`}
               multiple
               assets={assets.other}
               uploading={uploading.other}
@@ -651,8 +651,8 @@ export function ManualBusinessForm({
 
       <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end">
         <p className="text-xs leading-relaxed text-slate-500 sm:mr-auto sm:max-w-sm">
-          We&apos;ll ask the AI business analyst to structure your profile and the marketing strategist to draft your
-          campaign direction. You can edit everything afterwards.
+          We&apos;ll use these details to build your profile and write your ad plan. You can edit everything
+          afterwards.
         </p>
         <Button
           type="submit"
@@ -662,7 +662,7 @@ export function ManualBusinessForm({
           leftIcon={busy || submitting ? undefined : Sparkles}
           className="h-12 px-7 text-[15px] sm:h-12"
         >
-          {busy || submitting ? "Building your profile…" : "Build Business Profile"}
+          {busy || submitting ? "Building your profile…" : "Build My Profile"}
         </Button>
       </div>
     </form>

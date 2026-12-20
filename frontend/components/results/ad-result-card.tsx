@@ -56,16 +56,16 @@ export function AdResultCard({
           <Link
             href={`/ads/${ad.id}/edit`}
             className="group relative flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200/60"
-            aria-label={`Customize advertisement: ${headline}`}
+            aria-label={`Edit ad: ${headline}`}
           >
             <img
               src={ad.image_url}
-              alt={`Advertisement variation: ${headline}`}
+              alt={`Ad preview: ${headline}`}
               className="max-h-full max-w-full object-contain p-2 transition-transform duration-500 group-hover:scale-[1.015]"
             />
             <span className="pointer-events-none absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 translate-y-2 items-center gap-1.5 rounded-full bg-ink/85 px-3.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg backdrop-blur transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100">
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Customize design
+              Edit design
             </span>
           </Link>
         ) : inProgress ? (
@@ -79,11 +79,11 @@ export function AdResultCard({
               <span className="absolute inset-0 animate-spin rounded-2xl border-2 border-transparent border-t-sky-300" aria-hidden="true" />
               <span className="font-display text-sm font-extrabold tracking-wide">{ad.progress}%</span>
             </div>
-            <p className="relative mt-4 text-sm font-semibold">{ad.status_message || "Generating your advertisement…"}</p>
+            <p className="relative mt-4 text-sm font-semibold">{ad.status_message || "Creating your ad…"}</p>
             <p className="relative mt-1 text-xs text-slate-300">
               {inProgress && ad.status === "queued"
-                ? "Waiting for its turn — updates automatically."
-                : "AI is creating the visual. This usually takes under a minute."}
+                ? "Waiting for its turn. This updates on its own."
+                : "We're creating the visual now. This usually takes under a minute."}
             </p>
             <div className="relative mt-4 w-full max-w-[220px]">
               <ProgressBar value={ad.progress} className="bg-white/15" />
@@ -98,9 +98,9 @@ export function AdResultCard({
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
               <AlertCircle className="h-6 w-6" aria-hidden="true" />
             </span>
-            <p className="mt-3.5 text-sm font-bold text-rose-900">This variation didn&apos;t finish</p>
+            <p className="mt-3.5 text-sm font-bold text-rose-900">This ad didn&apos;t finish</p>
             <p className="mt-1.5 max-w-xs text-[13px] leading-relaxed text-rose-700/90">
-              {ad.error || "The image could not be generated. You can retry without losing your copy."}
+              {ad.error || "We couldn't create the image. You can try again without losing your copy."}
             </p>
           </div>
         )}
@@ -206,8 +206,8 @@ export function AdResultCard({
 
         {failed ? (
           <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700">
-            Your copy is safe. Use <span className="font-semibold">Retry</span> to generate a new visual for this
-            variation.
+            Your copy is safe. Use <span className="font-semibold">Try again</span> to create a new visual for this
+            ad.
           </p>
         ) : null}
 
@@ -238,8 +238,8 @@ export function AdResultCard({
                   loading={busyAction === "save"}
                   disabled={anyBusy && busyAction !== "save"}
                   aria-pressed={ad.is_saved}
-                  aria-label={ad.is_saved ? "Remove from saved" : "Save advertisement"}
-                  title={ad.is_saved ? "Saved — click to remove" : "Save advertisement"}
+                  aria-label={ad.is_saved ? "Remove from saved" : "Save ad"}
+                  title={ad.is_saved ? "Saved. Click to remove" : "Save ad"}
                 >
                   {busyAction === "save" ? undefined : ad.is_saved ? (
                     <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
@@ -254,8 +254,8 @@ export function AdResultCard({
                   loading={busyAction === "delete"}
                   disabled={anyBusy && busyAction !== "delete"}
                   className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  aria-label="Delete advertisement"
-                  title="Delete advertisement"
+                  aria-label="Delete ad"
+                  title="Delete ad"
                 >
                   {busyAction === "delete" ? undefined : <Trash2 className="h-4 w-4" aria-hidden="true" />}
                 </Button>
@@ -263,7 +263,7 @@ export function AdResultCard({
               <div className="flex items-center gap-2">
                 <Link href={`/ads/${ad.id}/edit`} className={buttonClass("secondary", "sm", "flex-1")}>
                   <Pencil className="h-4 w-4" aria-hidden="true" />
-                  Edit &amp; customize
+                  Edit design
                 </Link>
                 <Button
                   variant="primary"
@@ -273,9 +273,9 @@ export function AdResultCard({
                   disabled={anyBusy && busyAction !== "regenerate"}
                   leftIcon={busyAction === "regenerate" ? undefined : RefreshCw}
                   className="flex-1"
-                  title="Generate a new AI background with the same copy"
+                  title="Create a new background with the same copy"
                 >
-                  {busyAction === "regenerate" ? "Regenerating…" : "Regenerate"}
+                  {busyAction === "regenerate" ? "Creating…" : "New background"}
                 </Button>
               </div>
             </>
@@ -284,7 +284,7 @@ export function AdResultCard({
               {inProgress ? (
                 <div className="flex flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-600">
                   <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" aria-hidden="true" />
-                  Working on this variation…
+                  Creating this ad…
                 </div>
               ) : (
                 <Button
@@ -296,7 +296,7 @@ export function AdResultCard({
                   leftIcon={busyAction === "regenerate" ? undefined : RefreshCw}
                   className="flex-1"
                 >
-                  {busyAction === "regenerate" ? "Retrying…" : "Retry generation"}
+                  {busyAction === "regenerate" ? "Trying again…" : "Try again"}
                 </Button>
               )}
               <Button
@@ -306,8 +306,8 @@ export function AdResultCard({
                 loading={busyAction === "delete"}
                 disabled={anyBusy && busyAction !== "delete"}
                 className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                aria-label="Delete advertisement"
-                title="Delete advertisement"
+                aria-label="Delete ad"
+                title="Delete ad"
               >
                 {busyAction === "delete" ? undefined : <Trash2 className="h-4 w-4" aria-hidden="true" />}
               </Button>

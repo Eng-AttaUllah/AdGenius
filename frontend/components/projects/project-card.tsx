@@ -27,7 +27,7 @@ export function ProjectCard({
         {project.thumbnail_url ? (
           <img
             src={project.thumbnail_url}
-            alt={`Advertisement preview for ${project.name}`}
+            alt={`Ad preview for ${project.name}`}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             loading="lazy"
           />
@@ -69,7 +69,7 @@ export function ProjectCard({
               </Link>
             </h3>
             <p className="mt-0.5 truncate text-sm text-slate-500">
-              {project.category || (hasProfile ? "Business profile ready" : "Draft project — no profile yet")}
+              {project.category || (hasProfile ? "Business profile ready" : "Draft, no profile yet")}
             </p>
           </div>
           {onDelete ? (
@@ -115,7 +115,7 @@ export function ProjectCard({
                 className={buttonClass("primary", "sm", "flex-1")}
               >
                 <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Generate
+                Create Ads
               </Link>
             )
           ) : (

@@ -136,7 +136,7 @@ export function ProfileEditor({
 
   const validate = (): boolean => {
     const next: Record<string, string> = {};
-    if (!form.business_name.trim()) next.business_name = "Business name cannot be empty.";
+    if (!form.business_name.trim()) next.business_name = "Business name can't be empty.";
     if (form.business_name.trim().length > 200) next.business_name = "Keep the name under 200 characters.";
     if (form.description.trim().length < 10) next.description = "Describe your business in at least 10 characters.";
     if (form.brand_colors.some((color) => !isValidHex(color))) {
@@ -152,8 +152,8 @@ export function ProfileEditor({
     if (!validate()) {
       setNotice({
         tone: "error",
-        title: "Please review the highlighted fields",
-        message: "Some details need attention before your profile can be saved.",
+        title: "Check the highlighted fields",
+        message: "A few details need a quick fix before saving.",
       });
       return;
     }
@@ -175,14 +175,14 @@ export function ProfileEditor({
         regenerate_strategy: regenerate,
       });
       if (response.warning) {
-        setNotice({ tone: "warning", title: "Changes saved, strategy not refreshed", message: response.warning });
+        setNotice({ tone: "warning", title: "Saved, but the plan didn't refresh", message: response.warning });
       } else {
         setNotice({
           tone: "success",
-          title: "Business profile saved",
+          title: "Profile saved",
           message: regenerate
-            ? "Your edits are live and the advertising strategy has been refreshed."
-            : "Your edits are live. The existing advertising strategy was kept.",
+            ? "Your edits are saved and your ad plan has been refreshed."
+            : "Your edits are saved. Your existing ad plan was kept.",
         });
       }
     } catch (err) {
@@ -210,8 +210,8 @@ export function ProfileEditor({
           <div>
             <h2 className="font-display text-xl font-bold text-slate-900">Business profile</h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              This is what the AI knows about your business. Correct anything that&apos;s off — your strategy, copy
-              and ads are built from these details.
+              This is what AdGenius knows about your business. Fix anything that looks off. Your plan, copy and ads
+              are built from these details.
             </p>
           </div>
         </div>
@@ -281,7 +281,7 @@ export function ProfileEditor({
             </Field>
           </div>
           <div className="mt-4 sm:max-w-md">
-            <Field label="Brand tone" htmlFor="profile-tone" optional>
+            <Field label="How your brand sounds" htmlFor="profile-tone" optional>
               <Input
                 id="profile-tone"
                 value={form.brand_tone}
@@ -294,7 +294,7 @@ export function ProfileEditor({
           </div>
         </Section>
 
-        <Section icon={Users} title="Offerings & audience" description="Products, services, who you serve and what makes you different.">
+        <Section icon={Users} title="Offerings and audience" description="Products, services, who you serve and what makes you different.">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Products" htmlFor="profile-products" optional>
               <TagInput id="profile-products" value={form.products} onChange={(value) => update("products", value)} disabled={saving} />
@@ -302,10 +302,10 @@ export function ProfileEditor({
             <Field label="Services" htmlFor="profile-services" optional>
               <TagInput id="profile-services" value={form.services} onChange={(value) => update("services", value)} disabled={saving} />
             </Field>
-            <Field label="Target audience" htmlFor="profile-audience" optional>
+            <Field label="Who you want to reach" htmlFor="profile-audience" optional>
               <TagInput id="profile-audience" value={form.target_audience} onChange={(value) => update("target_audience", value)} disabled={saving} />
             </Field>
-            <Field label="Unique selling points" htmlFor="profile-usps" optional>
+            <Field label="What sets you apart" htmlFor="profile-usps" optional>
               <TagInput
                 id="profile-usps"
                 value={form.unique_selling_points}
@@ -315,10 +315,10 @@ export function ProfileEditor({
             </Field>
             <div className="sm:col-span-2">
               <Field
-                label="Marketing opportunities"
+                label="What we can promote"
                 htmlFor="profile-opportunities"
                 optional
-                hint="Angles the strategist can use"
+                hint="Ideas we can use in your ads"
               >
                 <TagInput
                   id="profile-opportunities"
@@ -332,7 +332,7 @@ export function ProfileEditor({
           </div>
         </Section>
 
-        <Section icon={Palette} title="Brand colors" description="Used for backgrounds, accents and calls to action. First is primary, second is accent.">
+        <Section icon={Palette} title="Brand colors" description="Used for backgrounds, accents and buttons. The first is primary, the second is accent.">
           <div className="flex flex-wrap gap-2">
             {SUGGESTED_BRAND_PALETTES.map((palette) => {
               const selected =
@@ -397,8 +397,8 @@ export function ProfileEditor({
           </div>
         </Section>
 
-        <Section icon={Sparkles} title="Strategy summary" description="A short narrative summary shown on the project overview.">
-          <Field label="Advertising strategy summary" htmlFor="profile-strategy" optional>
+        <Section icon={Sparkles} title="Ad plan summary" description="A short summary shown on the project page.">
+          <Field label="Ad plan summary" htmlFor="profile-strategy" optional>
             <Textarea
               id="profile-strategy"
               rows={3}
@@ -417,9 +417,9 @@ export function ProfileEditor({
               className="mt-0.5 h-4 w-4 cursor-pointer accent-brand-600"
             />
             <span>
-              <span className="block text-sm font-semibold text-slate-800">Refresh AI strategy when saving</span>
+              <span className="block text-sm font-semibold text-slate-800">Refresh the plan when saving</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
-                Recommended after changing your description, audience, products or colors. Takes a few extra seconds.
+                Helpful after changing your description, audience, products or colors. Takes a few extra seconds.
               </span>
             </span>
           </label>
@@ -430,7 +430,7 @@ export function ProfileEditor({
             Reset changes
           </Button>
           <Button type="submit" loading={saving} leftIcon={saving ? undefined : Save} className="sm:min-w-[190px]">
-            {saving ? (regenerate ? "Saving & refreshing…" : "Saving…") : "Save changes"}
+            {saving ? (regenerate ? "Saving and refreshing…" : "Saving…") : "Save changes"}
           </Button>
         </div>
       </form>

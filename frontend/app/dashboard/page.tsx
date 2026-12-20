@@ -26,7 +26,7 @@ import type { Ad, HealthStatus, ProjectSummary } from "@/types";
 type RecentAd = { ad: Ad; project: ProjectSummary };
 
 const EMPTY_HEALTH_MESSAGE =
-  "AI features are not configured on the backend yet. Add OPENAI_API_KEY to your backend .env file and restart the server.";
+  "AI features aren't set up yet. Add OPENAI_API_KEY to your backend .env file and restart the server.";
 
 export default function DashboardPage() {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
@@ -70,7 +70,7 @@ export default function DashboardPage() {
       setRecentAds(ads.slice(0, 4));
     } catch (err) {
       const apiError = err instanceof ApiError ? err : null;
-      setError(apiError?.message || "We could not load your dashboard. Please try again.");
+      setError(apiError?.message || "We couldn't load your dashboard. Try again in a moment.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -83,7 +83,7 @@ export default function DashboardPage() {
 
   const handleDelete = async (project: ProjectSummary) => {
     const confirmed = window.confirm(
-      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and all generated ads. This cannot be undone.`,
+      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and every ad in it. This can't be undone.`,
     );
     if (!confirmed) return;
     setDeletingId(project.id);
@@ -93,7 +93,7 @@ export default function DashboardPage() {
       setProjects((current) => current?.filter((item) => item.id !== project.id) ?? current);
       setRecentAds((current) => current.filter((item) => item.project.id !== project.id));
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "The project could not be deleted. Please try again.");
+      setActionError(err instanceof ApiError ? err.message : "That project couldn't be deleted. Please try again.");
     } finally {
       setDeletingId(null);
     }
@@ -110,7 +110,7 @@ export default function DashboardPage() {
       ? "Connected"
       : "Key needed";
   const aiSub = !health
-    ? "Backend not reachable"
+    ? "Server not reachable"
     : health.ai_configured
       ? `${health.text_model} · ${health.image_model}`
       : "Add OPENAI_API_KEY to backend .env";
@@ -123,11 +123,11 @@ export default function DashboardPage() {
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Dashboard</p>
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Your AI ad studio
+              Your ad studio
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600">
-              Turn a website or a few business details into strategy, copy and finished advertisements — then refine
-              every detail.
+              Share a website or a few details about your business. We&apos;ll write a plan and some copy, design the
+              ads, and you can tweak anything you like.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
@@ -142,27 +142,27 @@ export default function DashboardPage() {
             </Button>
             <Link href="/create" className={buttonClass("primary", "md")}>
               <Plus className="h-4.5 w-4.5" aria-hidden="true" />
-              Create Advertisement
+              Create Ad
             </Link>
           </div>
         </div>
 
         {/* Notices */}
         {health && !health.ai_configured ? (
-          <Alert tone="warning" title="AI engine needs an API key">
-            {health.message || EMPTY_HEALTH_MESSAGE} You can still explore saved projects and drafts.
+          <Alert tone="warning" title="Add an API key to get started">
+            {health.message || EMPTY_HEALTH_MESSAGE} You can still look through saved projects and drafts.
           </Alert>
         ) : null}
       {!health && !loading && !error ? (
-        <Alert tone="error" title="Backend status unavailable">
-          The dashboard loaded, but <code className="font-mono text-xs">/api/health</code> could not be reached.
-          Start the FastAPI server so analysis and generation can run.
+        <Alert tone="error" title="Can't reach the server">
+          The dashboard loaded, but <code className="font-mono text-xs">/api/health</code> didn&apos;t respond. Start
+          the FastAPI server to analyze websites and create ads.
         </Alert>
       ) : null}
       {error ? (
         <Alert
           tone="error"
-          title="Could not load your workspace"
+          title="Couldn't load your workspace"
           action={
             <Button variant="secondary" size="sm" onClick={() => load()}>
               Try again
@@ -175,7 +175,7 @@ export default function DashboardPage() {
       {actionError ? (
         <Alert
           tone="error"
-          title="Action failed"
+          title="That didn't work"
           action={
             <button
               type="button"
@@ -207,21 +207,21 @@ export default function DashboardPage() {
               iconClass="bg-brand-50 text-brand-600"
               label="Projects"
               value={totalProjects}
-              hint={totalProjects === 0 ? "Start your first one" : "Business workspaces"}
+              hint={totalProjects === 0 ? "Start your first one" : "One per business"}
             />
             <StatCard
               icon={Megaphone}
               iconClass="bg-violet-50 text-violet-600"
-              label="Advertisements created"
+              label="Ads created"
               value={totalAds}
               hint="Across all projects"
             />
             <StatCard
               icon={BadgeCheck}
               iconClass="bg-emerald-50 text-emerald-600"
-              label="Ready to export"
+              label="Finished ads"
               value={completedAds}
-              hint="Completed designs"
+              hint="Ready to download"
             />
             <StatCard
               icon={Cpu}
@@ -232,7 +232,7 @@ export default function DashboardPage() {
                     ? "bg-amber-50 text-amber-600"
                     : "bg-rose-50 text-rose-600"
               }
-              label="AI engine"
+              label="AI connection"
               value={aiLabel}
               valueClass="text-2xl"
               hint={aiSub}
@@ -248,9 +248,9 @@ export default function DashboardPage() {
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
               <h2 id="recent-ads-heading" className="font-display text-xl font-bold text-slate-900">
-                Recent advertisements
+                Recent ads
               </h2>
-              <p className="mt-1 text-sm text-slate-500">Your latest finished designs, ready to download or refine.</p>
+              <p className="mt-1 text-sm text-slate-500">Your latest finished designs, ready to download or tweak.</p>
             </div>
             <Link href="/projects" className={buttonClass("ghost", "sm")}>
               All projects
@@ -266,7 +266,7 @@ export default function DashboardPage() {
                 <Link
                   href={`/ads/${ad.id}/edit`}
                   className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 to-slate-200/60"
-                  aria-label={`Customize ad: ${ad.copy.headline || ad.title}`}
+                  aria-label={`Edit ad: ${ad.copy.headline || ad.title}`}
                 >
                   {ad.image_url ? (
                     <img
@@ -304,8 +304,8 @@ export default function DashboardPage() {
                       <Link
                         href={`/ads/${ad.id}/edit`}
                         className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-                        title="Customize advertisement"
-                        aria-label={`Customize ${ad.copy.headline || ad.title}`}
+                        title="Edit ad"
+                        aria-label={`Edit ${ad.copy.headline || ad.title}`}
                       >
                         <Wand2 className="h-4 w-4" aria-hidden="true" />
                       </Link>
@@ -327,10 +327,10 @@ export default function DashboardPage() {
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               {loading
-                ? "Loading your workspaces…"
+                ? "Loading your projects…"
                 : totalProjects > 0
                   ? `${pluralize(totalProjects, "project")} in your workspace`
-                  : "Every advertisement starts with a business profile."}
+                  : "Every ad starts with a business profile."}
             </p>
           </div>
           {totalProjects > 6 ? (
@@ -357,8 +357,8 @@ export default function DashboardPage() {
         ) : recentProjects.length === 0 ? (
           <EmptyState
             icon={Sparkles}
-            title="Create your first advertisement"
-            description="Share your website URL or tell us about your business. AdGenius AI will build your profile and strategy, then design ready-to-publish ads."
+            title="Create your first ad"
+            description="Share your website link or tell us about your business. We'll build your profile and plan, then design ads you can publish."
             action={
               <Link href="/create" className={buttonClass("primary", "md")}>
                 <Plus className="h-4.5 w-4.5" aria-hidden="true" />
@@ -386,10 +386,10 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white/70 px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span className="inline-flex items-center gap-2">
             <Images className="h-4 w-4 text-brand-500" aria-hidden="true" />
-            Tip: paste a website URL to let the analyzer discover your brand colors, logo and positioning.
+            Tip: paste a website link and we&apos;ll pull out your brand colors, logo and a few key details.
           </span>
           <span className="text-xs text-slate-400">
-            AI models: {health.text_model} &amp; {health.image_model}
+            Models: {health.text_model} and {health.image_model}
           </span>
         </div>
       ) : null}

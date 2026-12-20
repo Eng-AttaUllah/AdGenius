@@ -40,7 +40,7 @@ function extractError(payload: unknown, status: number): ApiError {
   if (detail && typeof detail === "object") {
     const info = detail as ErrorDetail;
     return new ApiError(
-      info.message || "Something went wrong while processing your request.",
+      info.message || "Something went wrong with that request.",
       info.code || "ERROR",
       status,
       Array.isArray(info.fields) ? info.fields : [],
@@ -50,18 +50,18 @@ function extractError(payload: unknown, status: number): ApiError {
     return new ApiError(detail, "ERROR", status);
   }
   if (status === 404) {
-    return new ApiError("We could not find what you were looking for.", "NOT_FOUND", status);
+    return new ApiError("We couldn't find what you were looking for.", "NOT_FOUND", status);
   }
   if (status === 422) {
-    return new ApiError("Some of the information you entered is not valid. Please review it and try again.", "VALIDATION_ERROR", status);
+    return new ApiError("Some of the details you entered aren't valid. Check them and try again.", "VALIDATION_ERROR", status);
   }
   if (status === 429) {
     return new ApiError("Too many requests. Please wait a moment and try again.", "RATE_LIMITED", status);
   }
   if (status >= 500) {
-    return new ApiError("The server ran into a problem. Please try again in a moment.", "SERVER_ERROR", status);
+    return new ApiError("The server hit a problem. Please try again in a moment.", "SERVER_ERROR", status);
   }
-  return new ApiError("The request could not be completed.", "ERROR", status);
+  return new ApiError("That request didn't go through.", "ERROR", status);
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -81,7 +81,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     });
   } catch {
     throw new ApiError(
-      "Unable to reach the AdGenius server. Make sure the backend is running and try again.",
+      "We couldn't reach the AdGenius server. Make sure the backend is running and try again.",
       "NETWORK_ERROR",
       0,
     );
@@ -203,7 +203,7 @@ export type { Asset, BusinessProfile };
 export function errorHint(code: string): string | null {
   switch (code) {
     case "AI_NOT_CONFIGURED":
-      return "Add OPENAI_API_KEY to the backend .env file and restart the API server to enable AI analysis and generation.";
+      return "Add OPENAI_API_KEY to the backend .env file and restart the API server to use AI features.";
     case "NETWORK_ERROR":
       return "Start the backend with: cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000";
     case "RATE_LIMITED":

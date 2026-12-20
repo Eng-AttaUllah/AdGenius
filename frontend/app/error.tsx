@@ -12,9 +12,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           <AlertTriangle className="h-7 w-7" aria-hidden="true" />
         </span>
         <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Something went wrong</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">The page could not be displayed.</h1>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">This page couldn&apos;t load.</h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-600">
-          An unexpected client error occurred. Try again — your saved projects, uploads and generated advertisements are stored safely on the backend.
+          An unexpected error got in the way. Try again. Your saved projects, uploads and ads are still safe on the
+          server.
         </p>
         {error?.digest ? (
           <p className="mt-3 font-mono text-[11px] text-slate-400">Reference: {error.digest}</p>

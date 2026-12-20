@@ -83,7 +83,7 @@ export function projectStatusMeta(status: string): { label: string; tone: Tone }
     case "profile_ready":
       return { label: "Profile ready", tone: "blue" };
     case "generating":
-      return { label: "Generating ads", tone: "amber" };
+      return { label: "Creating ads", tone: "amber" };
     case "completed":
       return { label: "Ads ready", tone: "green" };
     case "failed":
@@ -99,13 +99,13 @@ export function adStatusMeta(status: string): { label: string; tone: Tone } {
     case "completed":
       return { label: "Ready", tone: "green" };
     case "failed":
-      return { label: "Generation failed", tone: "red" };
+      return { label: "Failed", tone: "red" };
     case "queued":
-      return { label: "Queued", tone: "slate" };
+      return { label: "Waiting", tone: "slate" };
     case "generating_background":
-      return { label: "Creating visual", tone: "amber" };
+      return { label: "Creating image", tone: "amber" };
     case "composing":
-      return { label: "Composing ad", tone: "violet" };
+      return { label: "Finishing ad", tone: "violet" };
     default:
       return { label: status || "Processing", tone: "blue" };
   }
@@ -149,10 +149,10 @@ export function validateDimensions(width: number, height: number): string | null
     return `Width and height must be at least ${MIN_DIMENSION}px.`;
   }
   if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-    return `Width and height cannot exceed ${MAX_DIMENSION}px.`;
+    return `Width and height can't exceed ${MAX_DIMENSION}px.`;
   }
   if (width * height > MAX_PIXEL_AREA) {
-    return "That size is too large. Please choose smaller dimensions (max 25 million pixels).";
+    return "That size is too large. Keep it under 25 million pixels.";
   }
   return null;
 }

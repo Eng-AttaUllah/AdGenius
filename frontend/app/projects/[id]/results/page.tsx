@@ -60,7 +60,7 @@ export default function ResultsPage() {
         setLoadError(null);
       } catch (err) {
         if (!silent) {
-          setLoadError(err instanceof ApiError ? err : new ApiError("We could not load these results. Please try again.", "ERROR", 0));
+          setLoadError(err instanceof ApiError ? err : new ApiError("We couldn't load your ads. Please try again.", "ERROR", 0));
         }
       } finally {
         if (!silent) setLoading(false);
@@ -150,7 +150,7 @@ export default function ResultsPage() {
       const updated = await api.saveAd(ad.id, !ad.is_saved);
       updateAdInState(updated);
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "We couldn't update the saved state. Please try again.");
+      setActionError(err instanceof ApiError ? err.message : "We couldn't update this item. Please try again.");
       setActionErrorAdId(ad.id);
     } finally {
       setBusy(null);
@@ -159,7 +159,7 @@ export default function ResultsPage() {
 
   const handleRegenerate = async (ad: Ad) => {
     const confirmed = window.confirm(
-      `Regenerate this advertisement?\n\nA new AI background will be created with the same copy and settings, and the current design is saved as a restorable version.`,
+      `Create a new background for this ad?\n\nWe'll use the same copy and settings, and your current design will be saved as a version you can restore.`,
     );
     if (!confirmed) return;
     setBusy({ adId: ad.id, action: "regenerate" });
@@ -178,7 +178,7 @@ export default function ResultsPage() {
           : current,
       );
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "We couldn't start regeneration. Please try again.");
+      setActionError(err instanceof ApiError ? err.message : "We couldn't start a new background. Please try again.");
       setActionErrorAdId(ad.id);
     } finally {
       setBusy(null);
@@ -187,7 +187,7 @@ export default function ResultsPage() {
 
   const handleDelete = async (ad: Ad) => {
     const confirmed = window.confirm(
-      `Delete this advertisement?\n\n"${ad.copy.headline || ad.title}" and its design, background and versions will be permanently removed.`,
+      `Delete this ad?\n\n"${ad.copy.headline || ad.title}" and its design, background and version history will be permanently removed.`,
     );
     if (!confirmed) return;
     setBusy({ adId: ad.id, action: "delete" });
@@ -208,7 +208,7 @@ export default function ResultsPage() {
       );
       await load(true);
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "We couldn't delete this advertisement. Please try again.");
+      setActionError(err instanceof ApiError ? err.message : "We couldn't delete this ad. Please try again.");
       setActionErrorAdId(ad.id);
     } finally {
       setBusy(null);
@@ -221,7 +221,7 @@ export default function ResultsPage() {
       return;
     }
     if (compareIds.length >= 3) {
-      setNotice("You can compare up to 3 advertisements at a time.");
+      setNotice("You can compare up to 3 ads at a time.");
       return;
     }
     setCompareIds([...compareIds, adId]);
@@ -229,7 +229,7 @@ export default function ResultsPage() {
 
   const openCompare = () => {
     if (selectedForCompare.length < 2) {
-      setNotice("Select at least 2 completed advertisements to compare them.");
+      setNotice("Select at least 2 finished ads to compare them.");
       return;
     }
     setCompareOpen(true);
@@ -277,11 +277,11 @@ export default function ResultsPage() {
         <div className="mx-auto max-w-xl py-10">
           <EmptyState
             icon={notFound ? Images : RefreshCw}
-            title={notFound ? "Project not found" : "We couldn't load these results"}
+            title={notFound ? "Project not found" : "We couldn't load your ads"}
             description={
               notFound
                 ? "This project may have been deleted, or the link is incorrect."
-                : loadError?.message || "Something went wrong while loading your advertisements."
+                : loadError?.message || "Something went wrong while loading your ads."
             }
             action={
               <div className="flex flex-wrap justify-center gap-2.5">
@@ -306,7 +306,7 @@ export default function ResultsPage() {
   const filters: { key: FilterKey; label: string; count: number }[] = [
     { key: "all", label: "All", count: ads.length },
     { key: "ready", label: "Ready", count: completed.length },
-    { key: "progress", label: "Generating", count: inProgress.length },
+    { key: "progress", label: "In progress", count: inProgress.length },
     { key: "failed", label: "Failed", count: failed.length },
   ];
 
@@ -328,9 +328,9 @@ export default function ResultsPage() {
         {/* Header */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Advertisement Results</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-600">Results</p>
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Your advertisements
+              Your ads
             </h1>
             <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
               {project.profile ? (
@@ -338,7 +338,7 @@ export default function ResultsPage() {
                   Designed for <span className="font-semibold text-slate-800">{project.profile.business_name}</span>.
                 </>
               ) : null}{" "}
-              Preview each variation, download it, refine it in the editor, or generate a fresh visual.
+              Preview each ad, download it, edit it in the editor or create a new background.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Badge tone={status.tone} dot>
@@ -347,7 +347,7 @@ export default function ResultsPage() {
               {ads.length > 0 ? (
                 <>
                   <Badge tone="green">{completed.length} ready</Badge>
-                  {inProgress.length > 0 ? <Badge tone="amber">{inProgress.length} generating</Badge> : null}
+                  {inProgress.length > 0 ? <Badge tone="amber">{inProgress.length} in progress</Badge> : null}
                   {failed.length > 0 ? <Badge tone="red">{failed.length} failed</Badge> : null}
                 </>
               ) : null}
@@ -364,7 +364,7 @@ export default function ResultsPage() {
             </Button>
             <Link href={`/projects/${project.id}/generate`} className={buttonClass("primary", "md")}>
               <Wand2 className="h-4.5 w-4.5" aria-hidden="true" />
-              Generate more
+              Create more ads
             </Link>
           </div>
         </div>
@@ -380,11 +380,11 @@ export default function ResultsPage() {
                 />
                 <div>
                   <p className="font-semibold text-sky-900">
-                    Generating {inProgress.length} of {pluralize(ads.length, "advertisement")}…
+                    Creating {inProgress.length} of {ads.length} {ads.length === 1 ? "ad" : "ads"}…
                   </p>
                   <p className="mt-0.5 text-[13px] text-sky-800/80">
-                    AI backgrounds are being created and composed with your copy. This page updates automatically —
-                    keep it open.
+                    We&apos;re creating backgrounds and adding your copy. This page updates on its own, so you can
+                    leave it open.
                   </p>
                 </div>
               </div>
@@ -397,7 +397,7 @@ export default function ResultsPage() {
         ) : null}
 
         {project.error && !hasActive ? (
-          <Alert tone="warning" title="Some advertisements need attention">
+          <Alert tone="warning" title="Some ads need attention">
             {project.error}
           </Alert>
         ) : null}
@@ -405,7 +405,7 @@ export default function ResultsPage() {
         {actionError ? (
           <Alert
             tone="error"
-            title="Action failed"
+            title="That didn't work"
             action={
               <button
                 type="button"
@@ -427,17 +427,17 @@ export default function ResultsPage() {
         {ads.length === 0 ? (
           <EmptyState
             icon={Sparkles}
-            title={project.profile ? "No advertisements yet" : "This project needs a business profile first"}
+            title={project.profile ? "No ads yet" : "Add a business profile first"}
             description={
               project.profile
-                ? "Your profile and strategy are ready. Choose an ad type, format and style, and AdGenius will write the copy and design each variation."
-                : "Create a business profile from a website URL or manual details, then come back to generate advertisements."
+                ? "Your profile and plan are ready. Pick an ad type, size and style, and we'll write the copy and design each ad."
+                : "Create a business profile from a website link or your own details, then come back to make ads."
             }
             action={
               project.profile ? (
                 <Link href={`/projects/${project.id}/generate`} className={buttonClass("primary", "md")}>
                   <Wand2 className="h-4.5 w-4.5" aria-hidden="true" />
-                  Create Advertisements
+                  Create Ads
                 </Link>
               ) : (
                 <Link href="/create" className={buttonClass("primary", "md")}>
@@ -455,7 +455,7 @@ export default function ResultsPage() {
               <div
                 className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1"
                 role="group"
-                aria-label="Filter advertisements by status"
+                aria-label="Filter ads by status"
               >
                 {filters.map((item) => {
                   const active = filter === item.key;
@@ -486,18 +486,18 @@ export default function ResultsPage() {
                 })}
               </div>
               <p className="text-xs text-slate-500">
-                Showing {filteredAds.length} of {pluralize(ads.length, "advertisement")} · Select up to 3 to compare
+                Showing {filteredAds.length} of {ads.length} {ads.length === 1 ? "ad" : "ads"} · Select up to 3 to compare
               </p>
             </div>
 
             {filteredAds.length === 0 ? (
               <EmptyState
                 icon={Images}
-                title={`No ${filter === "ready" ? "ready" : filter === "progress" ? "generating" : "failed"} advertisements`}
+                title={`No ${filter === "ready" ? "ready" : filter === "progress" ? "in progress" : "failed"} ads`}
                 description={
                   filter === "failed"
-                    ? "Good news — every variation has either completed or is still generating."
-                    : "Try a different filter to see your other advertisements."
+                    ? "Every ad is either ready or still in progress."
+                    : "Try another filter to see your other ads."
                 }
                 action={
                   <Button variant="secondary" size="sm" onClick={() => setFilter("all")}>
@@ -532,7 +532,7 @@ export default function ResultsPage() {
 
             {actionErrorAdId && actionError ? (
               <p className="text-center text-xs text-rose-600">
-                The advertisement above could not be updated. See the error message at the top of the page.
+                The ad above couldn&apos;t be updated. Check the message at the top of the page.
               </p>
             ) : null}
           </>
@@ -612,12 +612,12 @@ export default function ResultsPage() {
       <Modal
         open={compareOpen && selectedForCompare.length >= 2}
         onClose={() => setCompareOpen(false)}
-        title="Compare advertisements"
-        description={`Side-by-side view of ${selectedForCompare.length} variations from ${project.profile?.business_name || project.name}.`}
+        title="Compare ads"
+        description={`Side-by-side view of ${selectedForCompare.length} ads from ${project.profile?.business_name || project.name}.`}
         maxWidth="max-w-6xl"
         footer={
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">Close a column to remove it, or open the editor to refine a design.</p>
+            <p className="text-xs text-slate-500">Close a column to remove it from the comparison, or open it in the editor to make changes.</p>
             <Button variant="secondary" onClick={() => setCompareOpen(false)}>
               Close
             </Button>
@@ -631,18 +631,18 @@ export default function ResultsPage() {
                 {ad.image_url ? (
                   <img
                     src={ad.image_url}
-                    alt={`Variation ${index + 1}: ${ad.copy.headline || ad.title}`}
+                    alt={`Ad ${index + 1}: ${ad.copy.headline || ad.title}`}
                     className="max-h-full max-w-full object-contain p-2"
                   />
                 ) : null}
                 <span className="absolute left-3 top-3 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
-                  Variation {index + 1}
+                  Ad {index + 1}
                 </span>
                 <button
                   type="button"
                   onClick={() => toggleCompare(ad.id)}
                   className="absolute right-3 top-3 rounded-full bg-white/95 p-1.5 text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600"
-                  aria-label={`Remove variation ${index + 1} from comparison`}
+                  aria-label={`Remove ad ${index + 1} from comparison`}
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -667,7 +667,7 @@ export default function ResultsPage() {
                 <dl className="mt-3.5 space-y-1.5 text-[13px]">
                   {ad.copy.cta ? (
                     <div className="flex gap-2">
-                      <dt className="w-16 shrink-0 text-slate-400">CTA</dt>
+                      <dt className="w-16 shrink-0 text-slate-400">Button</dt>
                       <dd className="font-semibold text-slate-800">{ad.copy.cta}</dd>
                     </div>
                   ) : null}

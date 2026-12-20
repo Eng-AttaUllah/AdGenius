@@ -3,9 +3,9 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { number: 1, label: "Business Analysis" },
-  { number: 2, label: "Generate" },
-  { number: 3, label: "Results" },
+  { number: 1, label: "Business profile" },
+  { number: 2, label: "Create ads" },
+  { number: 3, label: "Your ads" },
 ];
 
 /**

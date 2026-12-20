@@ -8,7 +8,7 @@ import { ApiError, errorHint } from "@/services/api";
 
 function normalizeUrlInput(raw: string): { url?: string; error?: string } {
   let value = raw.trim();
-  if (!value) return { error: "Enter your website URL to continue." };
+  if (!value) return { error: "Enter your website link to continue." };
   if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(value)) {
     value = `https://${value.replace(/^\/+/, "")}`;
   }
@@ -19,7 +19,7 @@ function normalizeUrlInput(raw: string): { url?: string; error?: string } {
     return { error: "That doesn't look like a valid website address. Try something like yourbusiness.com." };
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { error: "Only public http:// and https:// websites can be analyzed." };
+    return { error: "We can only read public websites that start with http:// or https://." };
   }
   if (!parsed.hostname || (!parsed.hostname.includes(".") && !parsed.hostname.includes(":"))) {
     return { error: "Enter a full public website address, such as yourbusiness.com." };
@@ -28,9 +28,9 @@ function normalizeUrlInput(raw: string): { url?: string; error?: string } {
 }
 
 const CHECKLIST = [
-  { icon: Search, title: "Pages & messaging", text: "Meta titles, descriptions, headings and readable page content." },
-  { icon: Sparkles, title: "Brand signals", text: "Logo candidates, imagery, palette colors and typography cues." },
-  { icon: ShieldCheck, title: "Trust details", text: "Public social links, emails and phone numbers shown on the site." },
+  { icon: Search, title: "Pages and wording", text: "Page titles, descriptions, headings and readable text." },
+  { icon: Sparkles, title: "Brand details", text: "Possible logos, images, colors and font cues." },
+  { icon: ShieldCheck, title: "Contact details", text: "Public social links, email addresses and phone numbers shown on the site." },
 ];
 
 export function UrlAnalyzer({
@@ -57,7 +57,7 @@ export function UrlAnalyzer({
       await onSubmit(result.url);
     } catch (err) {
       if (err instanceof ApiError) setApiError(err);
-      else setApiError(new ApiError("Something went wrong while analyzing that website. Please try again.", "ERROR", 0));
+      else setApiError(new ApiError("Something went wrong while reading that website. Please try again.", "ERROR", 0));
     }
   };
 
@@ -71,17 +71,17 @@ export function UrlAnalyzer({
             <Globe className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="font-display text-xl font-bold text-slate-900">Analyze your website</h2>
+            <h2 className="font-display text-xl font-bold text-slate-900">Learn from your website</h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">
-              Paste your public website URL. Our website analyzer reads your pages, discovers your brand signals and
-              hands them to an AI business analyst to build your profile and advertising strategy.
+              Paste your public website link. We&apos;ll read your pages, look for your brand details and use them to
+              build your profile and ad plan.
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
           <Field
-            label="Website URL"
+            label="Website link"
             htmlFor="website-url"
             error={fieldError ?? undefined}
             hint="Public websites only"
@@ -113,7 +113,7 @@ export function UrlAnalyzer({
           </Field>
 
           {apiError ? (
-            <Alert tone="error" title="We couldn't analyze that website">
+            <Alert tone="error" title="We couldn't read that website">
               <p>{apiError.message}</p>
               {hint ? <p className="mt-1.5 text-[13px] opacity-90">{hint}</p> : null}
             </Alert>
@@ -121,11 +121,11 @@ export function UrlAnalyzer({
 
           <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
             <Button type="submit" size="lg" loading={busy} rightIcon={busy ? undefined : ArrowRight} className="h-12 px-6 text-[15px] sm:h-12">
-              {busy ? "Analyzing website…" : "Analyze Website"}
+              {busy ? "Reading website…" : "Read My Website"}
             </Button>
             <p className="flex items-center gap-2 text-xs leading-relaxed text-slate-500">
               <Timer className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-              Usually takes 15–60 seconds. We&apos;ll take you to your editable profile when it&apos;s ready.
+              Usually takes 15–60 seconds. Once it&apos;s ready, you can review and edit your profile.
             </p>
           </div>
         </form>
@@ -154,12 +154,12 @@ export function UrlAnalyzer({
 
       <aside className="min-w-0 space-y-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-card">
-          <h3 className="font-display text-base font-bold text-slate-900">How analysis works</h3>
+          <h3 className="font-display text-base font-bold text-slate-900">What happens next</h3>
           <ol className="mt-4 space-y-4">
             {[
-              { title: "Safe, respectful fetching", text: "The URL is validated against private network ranges. Robots.txt rules are respected and pages are capped." },
-              { title: "Brand signal extraction", text: "Readable content, colors, logo candidates, images and contact links are extracted from up to six pages." },
-              { title: "AI understanding & strategy", text: "A business analyst structures only what was found, then a strategist drafts your advertising direction." },
+              { title: "Safe fetching", text: "We check the link, block private network addresses, follow robots.txt and cap the number of pages." },
+              { title: "Gathering brand details", text: "We collect readable text, colors, possible logo files, images and contact links from up to six pages." },
+              { title: "Building your profile and plan", text: "We organize only what we found, then draft a direction for your ads." },
             ].map((step, index) => (
               <li key={step.title} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[11px] font-bold text-brand-700 ring-1 ring-brand-100">
@@ -180,10 +180,10 @@ export function UrlAnalyzer({
               <Lock className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-slate-800">No website? No problem.</p>
+              <p className="text-sm font-semibold text-slate-800">No website yet?</p>
               <p className="mt-1 text-[13px] leading-relaxed text-slate-500">
-                Switch to <span className="font-medium text-slate-700">Manual Business Info</span> and describe your
-                business directly. The same AI agents handle the rest.
+                That&apos;s fine. Switch to <span className="font-medium text-slate-700">Enter details</span> and tell us
+                about your business directly. We&apos;ll take it from there.
               </p>
             </div>
           </div>
