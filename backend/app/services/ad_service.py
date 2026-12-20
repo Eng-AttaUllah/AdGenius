@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.ad_copywriter import AdCopywriterAgent
 from app.agents.marketing_strategist import MarketingStrategistAgent
-from app.models import Ad, AdVersion, BusinessProfile, Project, UploadedAsset
+from app.models import Ad, AdVersion, BusinessProfile, Project, UploadedAsset, utcnow
 from app.schemas.ad import AdGenerateRequest, AdUpdateRequest
 from app.services import file_storage
 from app.services.ad_defaults import build_default_settings
@@ -45,14 +45,16 @@ MAX_PIXELS = 25_000_000
 
 def _get_project(db: Session, project_id: str) -> Project:
     project = db.get(Project, project_id)
-    if not project:
+    if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
     return project
 
 
 def _get_ad(db: Session, ad_id: str) -> Ad:
     ad = db.get(Ad, ad_id)
-    if not ad:
+    if not ad or ad.deleted_at is not None:
+        raise NotFoundError("That advertisement could not be found.")
+    if ad.project is None or ad.project.deleted_at is not None:
         raise NotFoundError("That advertisement could not be found.")
     return ad
 
@@ -115,6 +117,9 @@ def generate_ads(db: Session, payload: AdGenerateRequest, background_tasks: Back
             has_logo=has_logo,
             has_product=has_product,
         )
+        brand_fonts = list(getattr(profile, "brand_fonts", None) or [])
+        if brand_fonts and brand_fonts[0] in {"sans", "serif", "display"}:
+            settings["font_family"] = brand_fonts[0]
         ad = Ad(
             project_id=project.id,
             title=f"{profile.business_name or project.name} — {payload.ad_type} #{index + 1}",
@@ -360,14 +365,10 @@ def set_saved(db: Session, ad_id: str, saved: bool) -> Ad:
 def delete_ad(db: Session, ad_id: str) -> None:
     ad = _get_ad(db, ad_id)
     project_id = ad.project_id
-    db.delete(ad)
+    ad.deleted_at = utcnow()
+    db.flush()
+    refresh_project_status(db, project_id)
     db.commit()
-    file_storage.delete_folder(file_storage.ad_generated_folder(ad_id))
-    project = db.get(Project, project_id)
-    if project:
-        db.refresh(project)
-        refresh_project_status(db, project_id)
-        db.commit()
 
 
 def list_versions(db: Session, ad_id: str) -> list[AdVersion]:

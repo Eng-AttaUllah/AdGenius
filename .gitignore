@@ -36,3 +36,6 @@ backend/storage/
 Thumbs.db
 .idea/
 .vscode/
+
+# Vercel
+.vercel/

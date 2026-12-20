@@ -92,7 +92,7 @@ def save_ad(ad_id: str, payload: AdSaveRequest, db: Session = Depends(get_db)) -
 @router.delete("/{ad_id}")
 def delete_ad(ad_id: str, db: Session = Depends(get_db)) -> dict[str, str]:
     ad_service.delete_ad(db, ad_id)
-    return {"message": "Advertisement deleted."}
+    return {"message": "Advertisement moved to Trash. You can restore it from Trash."}
 
 
 @router.get("/{ad_id}/download")

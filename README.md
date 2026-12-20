@@ -60,9 +60,11 @@ advertisement can be customized, resized, regenerated and versioned from the bro
 
 ```
 Browser (Next.js App Router on :3000)
-   │  same-origin /api/* and /media/* (Next rewrites proxy to FastAPI)
+   │  same-origin /api/* and /media/*
    ▼
-FastAPI backend (:8000)
+Next.js Route Handlers (app/api, app/media → BACKEND_URL at runtime)
+   ▼
+FastAPI backend (:8000; private Vercel service via service binding)
    ├── Website Analyzer agent  ──►  SSRF-safe fetcher (httpx + BeautifulSoup + Playwright)
    ├── Business Understanding agent  ─┐
    ├── Marketing Strategist agent     ├─►  AI text provider (OpenAI)
@@ -73,7 +75,9 @@ FastAPI backend (:8000)
 ```
 
 The API key lives **only** on the backend. The frontend never receives or stores it; all
-requests go through `/api/*` rewrites on the Next.js server.
+requests go through same-origin `/api/*` and `/media/*` Route Handlers on the Next.js server,
+which call the FastAPI service using the runtime `BACKEND_URL` (injected by the service binding
+on Vercel).
 
 More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -84,6 +88,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ```
 AdGenius/
 ├── .env.example             # All backend/frontend environment variables (no secrets)
+├── vercel.json              # Vercel Services config (frontend, private backend, binding)
 ├── README.md
 ├── docs/
 │   └── ARCHITECTURE.md
@@ -104,11 +109,13 @@ AdGenius/
 │   └── requirements.txt
 ├── frontend/
 │   ├── app/                 # Landing, dashboard, create, projects, generate, results, editor
+│   │   ├── api/[[...path]]/route.ts    # Runtime proxy to backend API
+│   │   └── media/[[...path]]/route.ts  # Runtime proxy to backend media
 │   ├── components/          # App shell, UI kit, forms, cards, editor controls
-│   ├── lib/                 # Shared constants, utils, server-safe styles
+│   ├── lib/                 # Shared constants, utils, backend proxy helper
 │   ├── services/api.ts      # Typed fetch client + friendly error mapping
 │   ├── public/fonts/        # Self-hosted fonts used for typography
-│   └── next.config.ts       # Proxies /api/* and /media/* to the backend
+│   └── next.config.ts       # Next.js settings (proxy is in app Route Handlers)
 └── storage/                 # Runtime data (created automatically, git-ignored contents)
     ├── uploads/
     ├── generated/
@@ -142,10 +149,10 @@ The backend loads `.env` from the repository root, then `backend/.env` if presen
 paths resolve relative to the repository root, so the backend can be started from `backend/`
 without changing directories for storage.
 
-> Next.js does not read the root `.env` automatically. Its default backend URL is
-> `http://127.0.0.1:8000`. If you use a different backend host/port, either export
-> `BACKEND_URL` before starting/building Next.js or create `frontend/.env.local` with
-> `BACKEND_URL=http://127.0.0.1:8000`.
+> Next.js does not read the root `.env` automatically. `BACKEND_URL` is read at runtime
+> by the Route Handler proxy and defaults to `http://127.0.0.1:8000`. If you use a
+> different backend host/port, export `BACKEND_URL` when starting Next.js or create
+> `frontend/.env.local` with `BACKEND_URL=http://127.0.0.1:8000`.
 
 ### 2. Backend
 
@@ -187,9 +194,27 @@ For a production build:
 
 ```bash
 cd frontend
-BACKEND_URL=http://127.0.0.1:8000 npm run build
+npm run build
 BACKEND_URL=http://127.0.0.1:8000 npm run start
 ```
+
+### Deploying on Vercel (multi-service)
+
+The root `vercel.json` deploys the repository as one Vercel project with two services:
+
+- **frontend** (`frontend/`, Next.js) — the only public service, receiving all traffic at `/(.*)`.
+- **backend** (`backend/`, FastAPI, entrypoint `app.main:app`) — internal/private. The frontend's
+  Route Handlers call it via a service binding that injects `BACKEND_URL` at runtime.
+
+Set `OPENAI_API_KEY` in the Vercel project environment variables. Leave `BACKEND_URL` unset in
+Vercel; the service binding provides it. For local multi-service testing, run `vercel dev
+--local` from the repository root.
+
+> **Storage note:** Vercel Functions have ephemeral `/tmp` storage (the backend uses
+> `/tmp/adgenius` when `VERCEL` is set). Local SQLite data and uploaded/generated media are not
+> durable or shared across function instances, so use a managed database and object storage for
+> persistent production data. FastAPI `BackgroundTasks`-based ad generation may also not finish
+> reliably after a serverless response is sent; use a durable background job runner for production.
 
 ---
 
@@ -208,7 +233,7 @@ environment. Frontend-only values belong in the frontend process environment or
 | `DATABASE_URL` | `sqlite:///storage/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from the repo root. |
 | `STORAGE_DIR` | `storage` | Root for uploads and generated media. Relative paths resolve from the repo root. |
 | `FRONTEND_URL` | `http://localhost:3000` | Allowed browser origin for CORS. |
-| `BACKEND_URL` | `http://localhost:8000` | Backend URL used by Next.js rewrites (`/api/*`, `/media/*`). |
+| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`); injected by the Vercel service binding. |
 | `MAX_UPLOAD_MB` | `12` | Maximum size per uploaded image. |
 | `WEBSITE_TIMEOUT_SECONDS` | `12` | Timeout per website request. |
 | `WEBSITE_MAX_PAGES` | `6` | Maximum pages crawled per website analysis. |
@@ -350,8 +375,9 @@ ad updates and error paths.
   serif families); system fonts such as DejaVu Serif/Noto are used when available. For best
   results on minimal servers, install common fonts (e.g. `fonts-dejavu-core`,
   `fonts-noto-core`).
-- Single-process SQLite and local storage are ideal for local use and demos. For multi-user
-  production deployment, move to a managed database, durable object storage, a background job
-  queue and add authentication in front of the API.
+- Single-process SQLite and local storage are ideal for local use and demos. On Vercel, local
+  storage defaults to ephemeral `/tmp/adgenius`; for multi-user production deployment, move to a
+  managed database, durable object storage, a background job queue and add authentication in front
+  of the API.
 - AI-generated backgrounds contain no baked-in text or logos; final text, logo and product
   composition is done deterministically with Pillow for crisp output.

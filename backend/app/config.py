@@ -1,13 +1,25 @@
 """Application configuration loaded from environment variables / .env files."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# backend/app/config.py -> backend/app -> backend -> project root
-BASE_DIR = Path(__file__).resolve().parents[2]
-BACKEND_DIR = BASE_DIR / "backend"
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+_REPO_ROOT = BACKEND_DIR.parent
+# Locally this resolves to the repository root. In a Vercel service the backend
+# directory is the function root, so keep paths relative to that bundle instead.
+BASE_DIR = _REPO_ROOT if (_REPO_ROOT / "frontend").is_dir() else BACKEND_DIR
+
+
+def _writable_root() -> Path:
+    """Return the base for relative runtime paths.
+
+    Vercel Functions only allow writes under `/tmp`; locally paths remain
+    relative to the repo/service root.
+    """
+    return Path("/tmp") if os.environ.get("VERCEL") else BASE_DIR
 
 
 class Settings(BaseSettings):
@@ -54,10 +66,14 @@ class Settings(BaseSettings):
 
     @property
     def storage_path(self) -> Path:
-        path = Path(self.storage_dir).expanduser() if self.storage_dir else BASE_DIR / "storage"
-        if not path.is_absolute():
-            path = (BASE_DIR / path).resolve()
-        return path
+        if self.storage_dir:
+            path = Path(self.storage_dir).expanduser()
+            if not path.is_absolute():
+                path = (_writable_root() / path).resolve()
+            return path
+        if os.environ.get("VERCEL"):
+            return Path("/tmp/adgenius")
+        return BASE_DIR / "storage"
 
     @property
     def database_uri(self) -> str:
@@ -66,7 +82,7 @@ class Settings(BaseSettings):
                 relative = self.database_url.removeprefix("sqlite:///")
                 candidate = Path(relative).expanduser()
                 if not candidate.is_absolute():
-                    candidate = (BASE_DIR / candidate).resolve()
+                    candidate = (_writable_root() / candidate).resolve()
                 return f"sqlite:///{candidate}"
             return self.database_url
         return f"sqlite:///{self.storage_path / 'adgenius.db'}"

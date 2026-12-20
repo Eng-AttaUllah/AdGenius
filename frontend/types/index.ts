@@ -21,6 +21,7 @@ export type BusinessProfile = {
   brand_colors: string[];
   unique_selling_points: string[];
   brand_tone: string;
+  brand_fonts: string[];
   marketing_opportunities: string[];
   suggested_advertising_strategy: string;
   brand_identity: Record<string, unknown>;
@@ -114,6 +115,7 @@ export type ProjectSummary = {
   ad_count: number;
   completed_ads: number;
   thumbnail_url: string | null;
+  is_favorite: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -171,6 +173,7 @@ export type CreateProfilePayload = {
   brand_colors: string[];
   unique_selling_points: string[];
   brand_tone: string;
+  brand_fonts?: string[];
   marketing_details: string;
   asset_ids: string[];
 };
@@ -186,6 +189,7 @@ export type UpdateProfilePayload = {
   brand_colors?: string[];
   unique_selling_points?: string[];
   brand_tone?: string;
+  brand_fonts?: string[];
   marketing_opportunities?: string[];
   suggested_advertising_strategy?: string;
   regenerate_strategy?: boolean;
@@ -216,4 +220,89 @@ export type AdUpdatePayload = {
 export type CopyVariationsResponse = {
   variations: AdCopy[];
   strategy: Record<string, unknown>;
+};
+
+export type AccountPlan = {
+  key: string;
+  name: string;
+  price: string;
+  cadence: string;
+  description: string;
+  features: string[];
+  billing_enabled: boolean;
+};
+
+export type AccountUsage = {
+  projects: number;
+  ads: number;
+  favorite_projects: number;
+  saved_ads: number;
+  trashed_items: number;
+};
+
+export type Account = {
+  id: string;
+  display_name: string;
+  email: string | null;
+  plan: AccountPlan;
+  usage: AccountUsage;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AccountUpdatePayload = {
+  display_name?: string;
+  email?: string | null;
+};
+
+export type FavoriteAd = {
+  ad: Ad;
+  project_id: string;
+  project_name: string;
+  business_name: string | null;
+};
+
+export type FavoritesResponse = {
+  projects: ProjectSummary[];
+  ads: FavoriteAd[];
+};
+
+export type TrashedProject = ProjectSummary & {
+  deleted_at: string;
+};
+
+export type TrashedAd = {
+  ad: Ad;
+  project_id: string;
+  project_name: string;
+  business_name: string | null;
+  deleted_at: string;
+};
+
+export type TrashResponse = {
+  projects: TrashedProject[];
+  ads: TrashedAd[];
+};
+
+export type FeedbackCategory =
+  | "General feedback"
+  | "Feature request"
+  | "Bug report"
+  | "Help and support";
+
+export type FeedbackPayload = {
+  name?: string | null;
+  email?: string | null;
+  category: FeedbackCategory;
+  message: string;
+  page_path?: string | null;
+};
+
+export type FeedbackReceipt = {
+  id: string;
+  category: FeedbackCategory;
+  message: string;
+  status: string;
+  created_at: string;
+  note: string;
 };

@@ -9,6 +9,7 @@ import {
   Save,
   Sparkles,
   Trash2,
+  Type,
   Users,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -24,7 +25,7 @@ import {
   TagInput,
   Textarea,
 } from "@/components/ui";
-import { BUSINESS_CATEGORIES, SUGGESTED_BRAND_PALETTES } from "@/lib/constants";
+import { BUSINESS_CATEGORIES, FONT_FAMILIES, SUGGESTED_BRAND_PALETTES } from "@/lib/constants";
 import { isValidHex } from "@/lib/utils";
 import { ApiError, errorHint } from "@/services/api";
 import type { AnalysisResponse, BusinessProfile, UpdateProfilePayload } from "@/types";
@@ -39,6 +40,7 @@ type FormState = {
   brand_colors: string[];
   unique_selling_points: string[];
   brand_tone: string;
+  brand_fonts: string[];
   marketing_opportunities: string[];
   suggested_advertising_strategy: string;
 };
@@ -54,6 +56,7 @@ function fromProfile(profile: BusinessProfile): FormState {
     brand_colors: (profile.brand_colors || []).filter((color) => isValidHex(color)),
     unique_selling_points: profile.unique_selling_points || [],
     brand_tone: profile.brand_tone || "",
+    brand_fonts: profile.brand_fonts || [],
     marketing_opportunities: profile.marketing_opportunities || [],
     suggested_advertising_strategy: profile.suggested_advertising_strategy || "",
   };
@@ -170,6 +173,7 @@ export function ProfileEditor({
         brand_colors: form.brand_colors.map((color) => color.toUpperCase()),
         unique_selling_points: form.unique_selling_points,
         brand_tone: form.brand_tone.trim(),
+        brand_fonts: form.brand_fonts,
         marketing_opportunities: form.marketing_opportunities,
         suggested_advertising_strategy: form.suggested_advertising_strategy.trim(),
         regenerate_strategy: regenerate,
@@ -395,6 +399,56 @@ export function ProfileEditor({
               Add color
             </Button>
           </div>
+        </Section>
+
+        <Section icon={Type} title="Brand fonts" description="Pick the type styles that fit your brand. The first one becomes the default for new ads.">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {FONT_FAMILIES.map((font) => {
+              const index = form.brand_fonts.indexOf(font.value);
+              const selected = index >= 0;
+              return (
+                <button
+                  key={font.value}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={saving}
+                  onClick={() => {
+                    if (selected) {
+                      update("brand_fonts", form.brand_fonts.filter((value) => value !== font.value));
+                    } else if (form.brand_fonts.length < FONT_FAMILIES.length) {
+                      update("brand_fonts", [...form.brand_fonts, font.value]);
+                    }
+                  }}
+                  className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition disabled:opacity-60 ${
+                    selected
+                      ? "border-brand-300 bg-brand-50/70 ring-2 ring-brand-500/15"
+                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className={`text-sm font-bold ${font.value === "serif" ? "font-serif" : "font-sans"}`}>
+                      {font.label}
+                    </span>
+                    {selected ? (
+                      <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                        {index === 0 ? "Primary" : `Font ${index + 1}`}
+                      </span>
+                    ) : (
+                      <span className="h-4 w-4 rounded-full border border-slate-300" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="mt-1 text-[11px] leading-snug text-slate-500">{font.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">
+            {form.brand_fonts.length > 0
+              ? `Ad layouts default to ${form.brand_fonts
+                  .map((value) => FONT_FAMILIES.find((font) => font.value === value)?.label || value)
+                  .join(" → ")}. You can still change the font on each individual ad.`
+              : "No brand fonts chosen yet. Ads will use a font that matches the visual style you pick."}
+          </p>
         </Section>
 
         <Section icon={Sparkles} title="Ad plan summary" description="A short summary shown on the project page.">

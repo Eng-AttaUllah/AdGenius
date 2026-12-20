@@ -90,6 +90,7 @@ class ProjectSummary(BaseModel):
     ad_count: int = 0
     completed_ads: int = 0
     thumbnail_url: str | None = None
+    is_favorite: bool = False
     created_at: datetime
     updated_at: datetime
 

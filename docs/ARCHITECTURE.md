@@ -15,7 +15,7 @@ backend and frontend.
                 │ same-origin /api/* and /media/*
                 ▼
 ┌────────────────────────────────────────────────────────────────────┐
-│ Next.js rewrite proxy (next.config.ts, BACKEND_URL)                │
+│ Next.js Route Handler proxy (app/api & app/media, runtime BACKEND_URL)│
 └───────────────┬────────────────────────────────────────────────────┘
                 ▼
 ┌────────────────────────────────────────────────────────────────────┐

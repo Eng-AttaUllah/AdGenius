@@ -26,6 +26,7 @@ export default function ProjectsPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [favoriteBusyId, setFavoriteBusyId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
 
@@ -58,9 +59,26 @@ export default function ProjectsPage() {
     });
   }, [projects, query, status]);
 
+  const handleToggleFavorite = async (project: ProjectSummary) => {
+    setFavoriteBusyId(project.id);
+    setActionError(null);
+    try {
+      const updated = await api.setProjectFavorite(project.id, !project.is_favorite);
+      setProjects((current) =>
+        current?.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)) ?? current,
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError ? err.message : "We couldn't update that favorite. Please try again.",
+      );
+    } finally {
+      setFavoriteBusyId(null);
+    }
+  };
+
   const handleDelete = async (project: ProjectSummary) => {
     const confirmed = window.confirm(
-      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and every ad in it. This can't be undone.`,
+      `Move "${project.name}" to Trash?\n\nYou can restore the project, its profile and active ads from Trash later. Any ad you moved to Trash separately stays in Trash until you restore it.`,
     );
     if (!confirmed) return;
     setDeletingId(project.id);
@@ -69,7 +87,9 @@ export default function ProjectsPage() {
       await api.deleteProject(project.id);
       setProjects((current) => current?.filter((item) => item.id !== project.id) ?? current);
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "That project couldn't be deleted. Please try again.");
+      setActionError(
+        err instanceof ApiError ? err.message : "That project couldn't be moved to Trash. Please try again.",
+      );
     } finally {
       setDeletingId(null);
     }
@@ -236,6 +256,8 @@ export default function ProjectsPage() {
                 project={project}
                 onDelete={handleDelete}
                 deleting={deletingId === project.id}
+                onToggleFavorite={handleToggleFavorite}
+                favoriteBusy={favoriteBusyId === project.id}
               />
             ))}
           </div>

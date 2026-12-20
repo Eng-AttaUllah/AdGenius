@@ -19,6 +19,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Star,
   Target,
   Trash2,
   Wand2,
@@ -40,6 +41,7 @@ import {
   buttonClass,
 } from "@/components/ui";
 import { WorkflowSteps } from "@/components/workflow-steps";
+import { FONT_FAMILIES } from "@/lib/constants";
 import {
   adStatusMeta,
   asString,
@@ -118,6 +120,7 @@ export default function ProjectPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
 
   const load = useCallback(
     async (silent = false) => {
@@ -172,10 +175,26 @@ export default function ProjectPage() {
     return response;
   };
 
+  const handleToggleFavorite = async () => {
+    if (!project) return;
+    setFavoriteBusy(true);
+    setRefreshError(null);
+    try {
+      const updated = await api.setProjectFavorite(project.id, !project.is_favorite);
+      setProject((current) => (current ? { ...current, ...updated } : current));
+    } catch (err) {
+      setRefreshError(
+        err instanceof ApiError ? err.message : "We couldn't update that favorite. Please try again.",
+      );
+    } finally {
+      setFavoriteBusy(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!project) return;
     const confirmed = window.confirm(
-      `Delete "${project.name}"?\n\nThis permanently removes the project, its profile and every ad in it. This can't be undone.`,
+      `Move "${project.name}" to Trash?\n\nYou can restore the project, its profile and active ads from Trash later. Any ad you moved to Trash separately stays in Trash until you restore it.`,
     );
     if (!confirmed) return;
     setDeleting(true);
@@ -184,7 +203,7 @@ export default function ProjectPage() {
       await api.deleteProject(project.id);
       router.push("/projects");
     } catch (err) {
-      setRefreshError(err instanceof ApiError ? err.message : "That project couldn't be deleted.");
+      setRefreshError(err instanceof ApiError ? err.message : "That project couldn't be moved to Trash.");
       setDeleting(false);
     }
   };
@@ -332,6 +351,23 @@ export default function ProjectPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={handleToggleFavorite}
+              loading={favoriteBusy}
+              aria-label={project.is_favorite ? "Remove project from favorites" : "Add project to favorites"}
+              aria-pressed={project.is_favorite}
+              title={project.is_favorite ? "Remove from favorites" : "Add to favorites"}
+              className={cn(
+                "h-11 w-11",
+                project.is_favorite && "border-amber-200 bg-amber-50 text-amber-600 hover:border-amber-300 hover:bg-amber-100",
+              )}
+            >
+              {favoriteBusy ? null : (
+                <Star className={cn("h-4.5 w-4.5", project.is_favorite && "fill-current")} aria-hidden="true" />
+              )}
+            </Button>
             <Link href={`/projects/${project.id}/generate`} className={buttonClass("primary", "md")}>
               <Wand2 className="h-4.5 w-4.5" aria-hidden="true" />
               Create Ads
@@ -422,13 +458,14 @@ export default function ProjectPage() {
         {/* Danger zone */}
         <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/70 px-5 py-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-sm font-semibold text-slate-700">Delete this project</p>
+            <p className="text-sm font-semibold text-slate-700">Move this project to Trash</p>
             <p className="mt-0.5 text-xs text-slate-500">
-              Permanently deletes the business profile, plan and {pluralize(project.ad_count, "ad")}.
+              Moves the business profile, plan and {pluralize(project.ad_count, "active ad")} to Trash. You can restore
+              them from Trash later.
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={handleDelete} loading={deleting} leftIcon={deleting ? undefined : Trash2} className="text-rose-600 hover:bg-rose-50 hover:text-rose-700">
-            Delete project
+            Move to Trash
           </Button>
         </div>
       </div>
@@ -639,6 +676,9 @@ function BrandKitCard({
   assets: { id: string; kind: string; url: string; original_name: string }[];
 }) {
   const colors = (profile.brand_colors || []).filter((color) => /^#[0-9a-fA-F]{6}$/.test(color));
+  const fonts = (profile.brand_fonts || [])
+    .map((value) => FONT_FAMILIES.find((font) => font.value === value))
+    .filter((font): font is (typeof FONT_FAMILIES)[number] => Boolean(font));
   const hasContact = identity.website || identity.socials.length > 0 || identity.emails.length > 0 || identity.phones.length > 0;
 
   return (
@@ -650,8 +690,15 @@ function BrandKitCard({
         <div>
           <h2 className="font-display text-lg font-bold text-slate-900">Brand kit</h2>
           <p className="mt-0.5 text-[13px] leading-relaxed text-slate-500">
-            Colors, logo and images we use when building your ads.
+            Colors, fonts, logo and images we use when building your ads.
           </p>
+          <Link
+            href="/brand-kit"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 underline-offset-2 hover:underline"
+          >
+            Manage all brand kits
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         </div>
       </div>
 
@@ -671,6 +718,31 @@ function BrandKitCard({
           </div>
         </div>
       ) : null}
+
+      <div className="mt-5">
+        <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Fonts</p>
+        {fonts.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {fonts.map((font, index) => (
+              <span
+                key={font.value}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm"
+              >
+                <span className={font.value === "serif" ? "font-serif" : "font-sans"}>{font.label}</span>
+                {index === 0 ? (
+                  <span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+                    Primary
+                  </span>
+                ) : null}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-3 text-[13px] leading-relaxed text-slate-500">
+            No brand fonts saved yet. Ads use a font that matches the visual style until you choose one.
+          </p>
+        )}
+      </div>
 
       <div className="mt-5">
         <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Images</p>

@@ -1,4 +1,4 @@
-import { ArrowUpRight, FolderOpen, Globe, Images, Trash2, Wand2 } from "lucide-react";
+import { ArrowUpRight, FolderOpen, Globe, Images, Star, Trash2, Wand2 } from "lucide-react";
 import Link from "next/link";
 
 import { Badge, buttonClass } from "@/components/ui";
@@ -9,10 +9,14 @@ export function ProjectCard({
   project,
   onDelete,
   deleting = false,
+  onToggleFavorite,
+  favoriteBusy = false,
 }: {
   project: ProjectSummary;
   onDelete?: (project: ProjectSummary) => void;
   deleting?: boolean;
+  onToggleFavorite?: (project: ProjectSummary) => void;
+  favoriteBusy?: boolean;
 }) {
   const status = projectStatusMeta(project.status);
   const hasProfile = Boolean(project.business_name);
@@ -72,18 +76,41 @@ export function ProjectCard({
               {project.category || (hasProfile ? "Business profile ready" : "Draft, no profile yet")}
             </p>
           </div>
-          {onDelete ? (
-            <button
-              type="button"
-              onClick={() => onDelete(project)}
-              disabled={deleting}
-              className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
-              aria-label={`Delete project ${project.name}`}
-              title="Delete project"
-            >
-              <Trash2 className={cn("h-4 w-4", deleting && "animate-pulse")} aria-hidden="true" />
-            </button>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-0.5">
+            {onToggleFavorite ? (
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(project)}
+                disabled={favoriteBusy}
+                aria-label={project.is_favorite ? `Remove ${project.name} from favorites` : `Add ${project.name} to favorites`}
+                aria-pressed={project.is_favorite}
+                title={project.is_favorite ? "Remove from favorites" : "Add to favorites"}
+                className={cn(
+                  "rounded-lg p-2 transition disabled:opacity-50",
+                  project.is_favorite
+                    ? "text-amber-500 hover:bg-amber-50 hover:text-amber-600"
+                    : "text-slate-400 hover:bg-amber-50 hover:text-amber-600",
+                )}
+              >
+                <Star
+                  className={cn("h-4 w-4", project.is_favorite && "fill-current", favoriteBusy && "animate-pulse")}
+                  aria-hidden="true"
+                />
+              </button>
+            ) : null}
+            {onDelete ? (
+              <button
+                type="button"
+                onClick={() => onDelete(project)}
+                disabled={deleting}
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                aria-label={`Move project ${project.name} to Trash`}
+                title="Move to Trash"
+              >
+                <Trash2 className={cn("h-4 w-4", deleting && "animate-pulse")} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">

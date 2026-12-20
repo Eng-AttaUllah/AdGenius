@@ -1,4 +1,6 @@
 import type {
+  Account,
+  AccountUpdatePayload,
   Ad,
   AdGeneratePayload,
   AdUpdatePayload,
@@ -8,9 +10,13 @@ import type {
   BusinessProfile,
   CopyVariationsResponse,
   CreateProfilePayload,
+  FavoritesResponse,
+  FeedbackPayload,
+  FeedbackReceipt,
   HealthStatus,
   ProjectDetail,
   ProjectSummary,
+  TrashResponse,
   UpdateProfilePayload,
   UploadResponse,
 } from "@/types";
@@ -124,6 +130,56 @@ export const api = {
     return request<{ message: string }>(`/api/projects/${encodeURIComponent(projectId)}`, {
       method: "DELETE",
     });
+  },
+
+  getFavorites(): Promise<FavoritesResponse> {
+    return request<FavoritesResponse>("/api/favorites");
+  },
+
+  setProjectFavorite(projectId: string, favorite: boolean): Promise<ProjectSummary> {
+    return request<ProjectSummary>(
+      `/api/favorites/projects/${encodeURIComponent(projectId)}`,
+      json("POST", { favorite }),
+    );
+  },
+
+  getTrash(): Promise<TrashResponse> {
+    return request<TrashResponse>("/api/trash");
+  },
+
+  restoreProject(projectId: string): Promise<ProjectDetail> {
+    return request<ProjectDetail>(
+      `/api/trash/projects/${encodeURIComponent(projectId)}/restore`,
+      { method: "POST" },
+    );
+  },
+
+  permanentlyDeleteProject(projectId: string): Promise<{ message: string }> {
+    return request<{ message: string }>(`/api/trash/projects/${encodeURIComponent(projectId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  restoreAd(adId: string): Promise<Ad> {
+    return request<Ad>(`/api/trash/ads/${encodeURIComponent(adId)}/restore`, { method: "POST" });
+  },
+
+  permanentlyDeleteAd(adId: string): Promise<{ message: string }> {
+    return request<{ message: string }>(`/api/trash/ads/${encodeURIComponent(adId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  getAccount(): Promise<Account> {
+    return request<Account>("/api/account");
+  },
+
+  updateAccount(payload: AccountUpdatePayload): Promise<Account> {
+    return request<Account>("/api/account", json("PATCH", payload));
+  },
+
+  submitFeedback(payload: FeedbackPayload): Promise<FeedbackReceipt> {
+    return request<FeedbackReceipt>("/api/feedback", json("POST", payload));
   },
 
   analyzeUrl(url: string, projectId?: string): Promise<AnalysisResponse> {

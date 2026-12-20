@@ -1,21 +1,14 @@
 import type { NextConfig } from "next";
 
 /**
- * All browser traffic is sent to same-origin `/api/*` and `/media/*` paths and
- * proxied to the FastAPI backend. This keeps the OpenAI key strictly on the
- * backend and avoids CORS headaches in development and production.
+ * All browser traffic stays same-origin under `/api/*` and `/media/*`. The
+ * Route Handlers under `app/api` and `app/media` proxy those paths to
+ * `process.env.BACKEND_URL` at runtime, which works with Vercel Service
+ * bindings (bindings are not available during builds) and local development.
  */
-const backendUrl = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
-
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  async rewrites() {
-    return [
-      { source: "/api/:path*", destination: `${backendUrl}/api/:path*` },
-      { source: "/media/:path*", destination: `${backendUrl}/media/:path*` },
-    ];
-  },
 };
 
 export default nextConfig;

@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, JSON, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.session import Base
@@ -29,7 +29,11 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     email: Mapped[str | None] = mapped_column(String(320), unique=True, nullable=True)
     display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    plan: Mapped[str] = mapped_column(String(30), default="free", server_default="free")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
 
 
 class Project(Base):
@@ -45,6 +49,12 @@ class Project(Base):
     status: Mapped[str] = mapped_column(String(30), default="draft", index=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     analysis_notes: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_favorite: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false"), nullable=False
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -77,6 +87,7 @@ class BusinessProfile(Base):
     brand_colors: Mapped[list] = mapped_column(JSON, default=list)
     unique_selling_points: Mapped[list] = mapped_column(JSON, default=list)
     brand_tone: Mapped[str] = mapped_column(String(120), default="")
+    brand_fonts: Mapped[list] = mapped_column(JSON, default=list)
     marketing_opportunities: Mapped[list] = mapped_column(JSON, default=list)
     suggested_advertising_strategy: Mapped[str] = mapped_column(Text, default="")
     brand_identity: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -135,6 +146,9 @@ class Ad(Base):
     background_rel_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_rel_path: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_saved: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -163,10 +177,24 @@ class AdVersion(Base):
     ad: Mapped[Ad] = relationship(back_populates="versions")
 
 
+class Feedback(Base):
+    __tablename__ = "feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    category: Mapped[str] = mapped_column(String(60), default="General feedback")
+    message: Mapped[str] = mapped_column(Text)
+    page_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="new")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 __all__ = [
     "Ad",
     "AdVersion",
     "BusinessProfile",
+    "Feedback",
     "Project",
     "UploadedAsset",
     "User",

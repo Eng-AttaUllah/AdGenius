@@ -7,11 +7,27 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.constants import FONT_FAMILIES
 from app.utils.text import clean_text, normalize_colors, unique_strings
 
 
 def _clean_list(values: list[str] | None) -> list[str]:
     return unique_strings(values or [])
+
+
+def _clean_fonts(values: list[str] | None) -> list[str]:
+    fonts: list[str] = []
+    for raw in values or []:
+        value = clean_text(str(raw)).lower()
+        if not value:
+            continue
+        if value not in FONT_FAMILIES:
+            raise ValueError(f"Choose fonts from: {', '.join(FONT_FAMILIES)}.")
+        if value not in fonts:
+            fonts.append(value)
+    if len(fonts) > len(FONT_FAMILIES):
+        raise ValueError("Choose no more than three brand fonts.")
+    return fonts
 
 
 class AnalyzeUrlRequest(BaseModel):
@@ -35,6 +51,7 @@ class CreateProfileRequest(BaseModel):
     brand_colors: list[str] = Field(default_factory=list)
     unique_selling_points: list[str] = Field(default_factory=list)
     brand_tone: str = Field(default="", max_length=120)
+    brand_fonts: list[str] = Field(default_factory=list)
     marketing_details: str = Field(default="", max_length=2000)
     asset_ids: list[str] = Field(default_factory=list)
 
@@ -56,6 +73,11 @@ class CreateProfileRequest(BaseModel):
             raise ValueError("Brand colors must be hex values such as #0B1F3A.")
         return colors
 
+    @field_validator("brand_fonts")
+    @classmethod
+    def validate_fonts(cls, value: list[str]) -> list[str]:
+        return _clean_fonts(value)
+
 
 class UpdateProfileRequest(BaseModel):
     project_id: str
@@ -68,6 +90,7 @@ class UpdateProfileRequest(BaseModel):
     brand_colors: list[str] | None = None
     unique_selling_points: list[str] | None = None
     brand_tone: str | None = Field(default=None, max_length=120)
+    brand_fonts: list[str] | None = None
     marketing_opportunities: list[str] | None = None
     suggested_advertising_strategy: str | None = None
     regenerate_strategy: bool = True
@@ -93,6 +116,11 @@ class UpdateProfileRequest(BaseModel):
         if value and not colors:
             raise ValueError("Brand colors must be hex values such as #0B1F3A.")
         return colors
+
+    @field_validator("brand_fonts")
+    @classmethod
+    def validate_optional_fonts(cls, value: list[str] | None) -> list[str] | None:
+        return _clean_fonts(value) if value is not None else None
 
 
 class StrategyOut(BaseModel):
@@ -120,6 +148,7 @@ class BusinessProfileOut(BaseModel):
     brand_colors: list[str]
     unique_selling_points: list[str]
     brand_tone: str
+    brand_fonts: list[str] = Field(default_factory=list)
     marketing_opportunities: list[str]
     suggested_advertising_strategy: str
     brand_identity: dict[str, Any]

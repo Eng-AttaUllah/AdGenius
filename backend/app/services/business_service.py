@@ -40,6 +40,7 @@ def profile_as_dict(profile: BusinessProfile) -> dict[str, Any]:
         "brand_colors": list(profile.brand_colors or []),
         "unique_selling_points": list(profile.unique_selling_points or []),
         "brand_tone": profile.brand_tone,
+        "brand_fonts": list(profile.brand_fonts or []),
         "marketing_opportunities": list(profile.marketing_opportunities or []),
         "suggested_advertising_strategy": profile.suggested_advertising_strategy,
         "brand_identity": dict(profile.brand_identity or {}),
@@ -56,7 +57,7 @@ def _strategy_summary(strategy: dict[str, Any], fallback: str = "") -> str:
 
 def _project_or_404(db: Session, project_id: str) -> Project:
     project = db.get(Project, project_id)
-    if not project:
+    if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
     return project
 
@@ -80,6 +81,7 @@ def _new_profile_row(
         brand_colors=list(data.get("brand_colors") or []),
         unique_selling_points=list(data.get("unique_selling_points") or []),
         brand_tone=clean_text(data.get("brand_tone", ""))[:120],
+        brand_fonts=list(data.get("brand_fonts") or []),
         marketing_opportunities=list(data.get("marketing_opportunities") or []),
         suggested_advertising_strategy=_strategy_summary(
             strategy, data.get("suggested_advertising_strategy", "")
@@ -128,6 +130,7 @@ def create_manual_profile(db: Session, payload: CreateProfileRequest) -> Project
 
     agent = BusinessUnderstandingAgent()
     data = agent.from_manual(payload.model_dump())
+    data["brand_fonts"] = list(payload.brand_fonts)
     strategy = MarketingStrategistAgent().generate(data, language="English")
 
     if existing is not None:

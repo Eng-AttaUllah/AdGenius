@@ -3,10 +3,12 @@
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUpRight,
   Bookmark,
   BookmarkCheck,
   Check,
   Download,
+  FolderOpen,
   Pencil,
   RefreshCw,
   Trash2,
@@ -23,23 +25,29 @@ export type AdBusyAction = "save" | "regenerate" | "delete" | null;
 export function AdResultCard({
   ad,
   busyAction,
-  compareChecked,
-  compareDisabled,
+  compareChecked = false,
+  compareDisabled = false,
   onToggleCompare,
   onSave,
   onRegenerate,
   onDelete,
-  anyBusy,
+  anyBusy = false,
+  showCompare = true,
+  projectLabel,
+  projectHref,
 }: {
   ad: Ad;
   busyAction: AdBusyAction;
-  compareChecked: boolean;
-  compareDisabled: boolean;
-  onToggleCompare: () => void;
+  compareChecked?: boolean;
+  compareDisabled?: boolean;
+  onToggleCompare?: () => void;
   onSave: () => void;
   onRegenerate: () => void;
   onDelete: () => void;
-  anyBusy: boolean;
+  anyBusy?: boolean;
+  showCompare?: boolean;
+  projectLabel?: string;
+  projectHref?: string;
 }) {
   const status = adStatusMeta(ad.status);
   const inProgress = isAdInProgress(ad.status);
@@ -111,7 +119,7 @@ export function AdResultCard({
             {status.label}
           </Badge>
         </div>
-        {completed && !failed ? (
+        {showCompare && completed && !failed ? (
           <div className="absolute right-3 top-3 z-10">
             <label
               className={cn(
@@ -135,7 +143,7 @@ export function AdResultCard({
                 className="sr-only"
                 checked={compareChecked}
                 disabled={compareDisabled && !compareChecked}
-                onChange={onToggleCompare}
+                onChange={() => onToggleCompare?.()}
                 aria-label={`Select ${headline} for comparison`}
               />
               Compare
@@ -160,6 +168,26 @@ export function AdResultCard({
           </span>
           <span className="rounded-md bg-slate-100 px-2 py-0.5">{ad.visual_style}</span>
         </div>
+
+        {projectLabel ? (
+          <div className="mt-3">
+            {projectHref ? (
+              <Link
+                href={projectHref}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 ring-1 ring-inset ring-brand-100 transition hover:bg-brand-100"
+              >
+                <FolderOpen className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{projectLabel}</span>
+                <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+              </Link>
+            ) : (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                <FolderOpen className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{projectLabel}</span>
+              </span>
+            )}
+          </div>
+        ) : null}
 
         <h2 className="mt-3.5 font-display text-lg font-bold leading-snug text-slate-900">{headline}</h2>
         {ad.copy.secondary_headline ? (
@@ -254,8 +282,8 @@ export function AdResultCard({
                   loading={busyAction === "delete"}
                   disabled={anyBusy && busyAction !== "delete"}
                   className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                  aria-label="Delete ad"
-                  title="Delete ad"
+                  aria-label="Move ad to Trash"
+                  title="Move to Trash"
                 >
                   {busyAction === "delete" ? undefined : <Trash2 className="h-4 w-4" aria-hidden="true" />}
                 </Button>
@@ -306,8 +334,8 @@ export function AdResultCard({
                 loading={busyAction === "delete"}
                 disabled={anyBusy && busyAction !== "delete"}
                 className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                aria-label="Delete ad"
-                title="Delete ad"
+                aria-label="Move ad to Trash"
+                title="Move to Trash"
               >
                 {busyAction === "delete" ? undefined : <Trash2 className="h-4 w-4" aria-hidden="true" />}
               </Button>

@@ -35,7 +35,7 @@ def upload_images(
     project = None
     if project_id:
         project = db.get(Project, project_id)
-        if not project:
+        if not project or project.deleted_at is not None:
             raise NotFoundError("That project could not be found.")
 
     saved_files: list[str] = []

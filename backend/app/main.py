@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import ads, business, health, projects, uploads
+from app.api import account, ads, business, favorites, feedback, health, projects, trash, uploads
 from app.config import get_settings
 from app.database import init_db
 from app.services.file_storage import ensure_storage_dirs, storage_root
@@ -138,6 +138,10 @@ app.include_router(projects.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 app.include_router(business.router, prefix="/api")
 app.include_router(ads.router, prefix="/api")
+app.include_router(favorites.router, prefix="/api")
+app.include_router(trash.router, prefix="/api")
+app.include_router(account.router, prefix="/api")
+app.include_router(feedback.router, prefix="/api")
 
 # Serve uploaded and generated media. Paths are random ids and validated on
 # write; the frontend references them via the Next.js /media rewrite.

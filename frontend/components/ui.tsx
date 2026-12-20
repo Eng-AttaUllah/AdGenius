@@ -78,10 +78,12 @@ export function Card({
   children,
   className,
   as: Tag = "div",
+  id,
 }: {
   children: ReactNode;
   className?: string;
   as?: "div" | "section" | "article" | "aside";
+  id?: string;
 }) {
   // `cn` is a plain class joiner (no tailwind-merge), so drop the default
   // surface/background when callers override it — e.g. dark hero cards pass
@@ -93,6 +95,7 @@ export function Card({
   const hasBorderColor = tokens.some((token) => token.startsWith("border-") && !borderUtility.test(token));
   return (
     <Tag
+      id={id}
       className={cn(
         "rounded-2xl border shadow-card",
         !hasBorderColor && "border-slate-200/80",

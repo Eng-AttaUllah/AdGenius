@@ -7,9 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Ad, Project
+from app.models import Project, utcnow
 from app.schemas.ad import ProjectCreate, ProjectDetail, ProjectSummary
-from app.services import file_storage
 from app.services.serializers import serialize_project_detail, serialize_project_summary
 from app.utils.errors import AppError, NotFoundError
 from app.utils.text import clean_text, title_from_url
@@ -20,7 +19,11 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 @router.get("", response_model=list[ProjectSummary])
 def list_projects(db: Session = Depends(get_db)) -> list[ProjectSummary]:
-    projects = db.scalars(select(Project).order_by(Project.updated_at.desc())).all()
+    projects = db.scalars(
+        select(Project)
+        .where(Project.deleted_at.is_(None))
+        .order_by(Project.updated_at.desc())
+    ).all()
     return [serialize_project_summary(project) for project in projects]
 
 
@@ -49,7 +52,7 @@ def create_project(payload: ProjectCreate, db: Session = Depends(get_db)) -> Pro
 @router.get("/{project_id}", response_model=ProjectDetail)
 def get_project(project_id: str, db: Session = Depends(get_db)) -> ProjectDetail:
     project = db.get(Project, project_id)
-    if not project:
+    if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
     return serialize_project_detail(project)
 
@@ -57,12 +60,8 @@ def get_project(project_id: str, db: Session = Depends(get_db)) -> ProjectDetail
 @router.delete("/{project_id}")
 def delete_project(project_id: str, db: Session = Depends(get_db)) -> dict[str, str]:
     project = db.get(Project, project_id)
-    if not project:
+    if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
-    ad_ids = [ad.id for ad in db.scalars(select(Ad).where(Ad.project_id == project_id))]
-    db.delete(project)
+    project.deleted_at = utcnow()
     db.commit()
-    file_storage.delete_folder(f"uploads/{project_id}")
-    for ad_id in ad_ids:
-        file_storage.delete_folder(file_storage.ad_generated_folder(ad_id))
-    return {"message": "Project deleted."}
+    return {"message": "Project moved to Trash. You can restore it from Trash."}

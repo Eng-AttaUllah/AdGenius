@@ -187,7 +187,7 @@ export default function ResultsPage() {
 
   const handleDelete = async (ad: Ad) => {
     const confirmed = window.confirm(
-      `Delete this ad?\n\n"${ad.copy.headline || ad.title}" and its design, background and version history will be permanently removed.`,
+      `Move this ad to Trash?\n\n"${ad.copy.headline || ad.title}" and its design will move to Trash. You can restore it later, or delete it permanently from Trash.`,
     );
     if (!confirmed) return;
     setBusy({ adId: ad.id, action: "delete" });
@@ -208,7 +208,7 @@ export default function ResultsPage() {
       );
       await load(true);
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "We couldn't delete this ad. Please try again.");
+      setActionError(err instanceof ApiError ? err.message : "We couldn't move this ad to Trash. Please try again.");
       setActionErrorAdId(ad.id);
     } finally {
       setBusy(null);

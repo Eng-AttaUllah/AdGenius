@@ -8,15 +8,18 @@ export function Logo({
   href = "/",
   compact = false,
   className,
+  onClick,
 }: {
   dark?: boolean;
   href?: string;
   compact?: boolean;
   className?: string;
+  onClick?: () => void;
 }) {
   return (
     <Link
       href={href}
+      onClick={onClick}
       aria-label="AdGenius AI home"
       className={cn("group inline-flex shrink-0 items-center gap-2.5", className)}
     >

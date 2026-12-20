@@ -21,9 +21,13 @@ logger = logging.getLogger(__name__)
 
 def refresh_project_status(db, project_id: str) -> None:
     project = db.get(Project, project_id)
-    if not project:
+    if not project or project.deleted_at is not None:
         return
-    ads = list(db.scalars(select(Ad).where(Ad.project_id == project_id)))
+    ads = list(
+        db.scalars(
+            select(Ad).where(Ad.project_id == project_id, Ad.deleted_at.is_(None))
+        )
+    )
     if any(ad.status in {"queued", "generating_background", "composing"} for ad in ads):
         project.status = "generating"
         project.error = None

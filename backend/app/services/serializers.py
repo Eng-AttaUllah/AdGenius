@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.models import Ad, AdVersion, BusinessProfile, Project, UploadedAsset
 from app.schemas.ad import AdCopy, AdOut, AdVersionOut, ProjectDetail, ProjectSummary
 from app.schemas.business import AssetOut, BusinessProfileOut
+from app.schemas.workspace import TrashedProjectOut
 from app.services.file_storage import media_url
 
 
@@ -74,8 +75,8 @@ def serialize_version(version: AdVersion) -> AdVersionOut:
     )
 
 
-def serialize_project_summary(project: Project) -> ProjectSummary:
-    ads = list(project.ads)
+def serialize_project_summary(project: Project, *, include_deleted_ads: bool = False) -> ProjectSummary:
+    ads = list(project.ads) if include_deleted_ads else [ad for ad in project.ads if ad.deleted_at is None]
     completed = [ad for ad in ads if ad.status == "completed" and ad.image_rel_path]
     thumbnail = _cache_busted(completed[0].image_rel_path, completed[0].updated_at) if completed else None
     return ProjectSummary(
@@ -90,17 +91,24 @@ def serialize_project_summary(project: Project) -> ProjectSummary:
         ad_count=len(ads),
         completed_ads=len(completed),
         thumbnail_url=thumbnail,
+        is_favorite=bool(project.is_favorite),
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
 
 
+def serialize_trashed_project(project: Project) -> TrashedProjectOut:
+    summary = serialize_project_summary(project, include_deleted_ads=True)
+    return TrashedProjectOut(**summary.model_dump(), deleted_at=project.deleted_at)
+
+
 def serialize_project_detail(project: Project) -> ProjectDetail:
     summary = serialize_project_summary(project)
+    active_ads = [ad for ad in project.ads if ad.deleted_at is None]
     return ProjectDetail(
         **summary.model_dump(),
         profile=serialize_profile(project.profile) if project.profile else None,
         assets=[serialize_asset(asset) for asset in project.assets],
-        ads=[serialize_ad(ad) for ad in project.ads],
+        ads=[serialize_ad(ad) for ad in active_ads],
         analysis_notes=project.analysis_notes or {},
     )
