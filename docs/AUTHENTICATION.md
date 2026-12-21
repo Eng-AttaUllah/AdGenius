@@ -1,7 +1,8 @@
 # Authentication and account security
 
-AdGenius AI uses first-party email/password authentication, optional Google OAuth 2.0 / OpenID
-Connect, and database-backed sessions. All workspace data is isolated to the signed-in account.
+AdGenius AI uses first-party password authentication with email or username sign-in, optional
+Google OAuth 2.0 / OpenID Connect, and database-backed sessions. All workspace data is isolated to
+the signed-in account.
 
 > **Live validation status:** the backend integration tests use a temporary SQLite database and
 > mock Google token exchange/ID-token verification and mock SMTP delivery. Live Google sign-in
@@ -54,7 +55,10 @@ cookies are automatically marked `Secure` in production and on HTTPS requests.
    **Web application**.
 4. Under **Authorized redirect URIs**, add the exact callback for each environment:
    - Local: `http://localhost:3000/api/auth/google/callback`
-   - Production: `https://your-domain.example/api/auth/google/callback`
+   - Production: `https://adgenius-blond.vercel.app/api/auth/google/callback`
+   Also add the matching **Authorized JavaScript origins**:
+   - Local: `http://localhost:3000`
+   - Production: `https://adgenius-blond.vercel.app`
 5. Copy the generated Client ID and Client secret into the backend environment:
    ```dotenv
    GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
@@ -64,11 +68,16 @@ cookies are automatically marked `Secure` in production and on HTTPS requests.
    FRONTEND_URL=http://localhost:3000
    BACKEND_URL=http://localhost:8000
    ```
-   For production, change `GOOGLE_REDIRECT_URI` to the production HTTPS callback above and set
-   `FRONTEND_URL` to the public production origin (for example
-   `https://adgenius-blond.vercel.app`). `BACKEND_URL` is injected by the Vercel service binding
-   in the deployed multi-service setup; do not hard-code it in `vercel.json`. Redeploy after
-   changing Vercel environment variables.
+   For production, set the Vercel Production variables:
+   ```dotenv
+   GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=your-client-secret
+   GOOGLE_REDIRECT_URI=https://adgenius-blond.vercel.app/api/auth/google/callback
+   FRONTEND_URL=https://adgenius-blond.vercel.app
+   SESSION_SECRET=your-long-random-secret
+   ```
+   `BACKEND_URL` is injected by the Vercel service binding in the deployed multi-service setup; do
+   not hard-code it in `vercel.json`. Redeploy after changing Vercel environment variables.
 6. Restart the backend after changing environment variables, then verify:
    ```bash
    curl http://127.0.0.1:8000/api/auth/config
@@ -114,6 +123,11 @@ test SMTP server such as Mailpit/MailHog, use its host/port and leave credential
 
 ## 4. Sessions, CSRF and route protection
 
+- Login accepts **email + password** or **username + password**. The API field is `identifier`
+  (`email` and `username` are accepted legacy aliases); inputs containing `@` are treated as
+  emails, otherwise as usernames. Usernames are optional at signup, stored lowercase, unique, and
+  matched case-insensitively. Unknown identifiers, wrong passwords and Google-only accounts all
+  return the same generic `INVALID_CREDENTIALS` error. Password reset remains email-based.
 - Login/register create an opaque random session token stored in a database table as SHA-256 hash.
   The browser receives only the raw token in an HttpOnly, SameSite=Lax cookie (`adgenius_session`;
   `Secure` in production/HTTPS). Remember-me lasts 30 days; otherwise 12 hours.
@@ -128,7 +142,7 @@ test SMTP server such as Mailpit/MailHog, use its host/port and leave credential
   expired/revoked/tampered sessions; API 401 events clear client auth state.
 - Landing and auth pages (`/`, `/login`, `/register`, `/forgot-password`, `/reset-password`,
   `/verify-email`) stay public. Auth pages remain accessible with stale cookies to avoid loops.
-- Login failures are throttled per IP/email and auth endpoints have a coarse per-IP rate limit.
+- Login failures are throttled per IP/identifier and auth endpoints have a coarse per-IP rate limit.
 
 ## 5. Account data isolation and media
 
@@ -148,12 +162,12 @@ cd backend
 .venv/bin/python -m pytest -q
 ```
 
-Coverage includes registration/validation/duplicates, Argon2id hash storage, generic login errors,
-remember-me/session expiry/logout, throttling/rate limits, CSRF origin checks, production secure
-cookies/missing secret, mocked email verification/reset delivery and hashing/single-use, Google
-OAuth state/PKCE/nonce/ID-token validation and account create/login/link/unlink, avatar ownership,
-cross-user project/ad/asset/media isolation, legacy unowned rows, and additive Alembic migration
-upgrade/downgrade preserving existing records.
+Coverage includes registration/validation/duplicates, email-or-username login, Argon2id hash
+storage, generic login errors, remember-me/session expiry/logout, throttling/rate limits, CSRF
+origin checks, production secure cookies/missing secret, mocked email verification/reset delivery
+and hashing/single-use, Google OAuth state/PKCE/nonce/ID-token validation and account
+create/login/link/unlink, avatar ownership, cross-user project/ad/asset/media isolation, legacy
+unowned rows, and additive Alembic migration upgrade/downgrade preserving existing records.
 
 Apply the auth migration after pulling changes:
 
@@ -181,10 +195,10 @@ tables and unique indexes. See [`DATABASE.md`](DATABASE.md).
   frontend origin and redeploy the backend. A production value of `http://localhost:3000` will
   reject the deployed origin. Verify with:
   ```bash
-  curl -i -X POST https://your-frontend.example/api/auth/login \
-    -H 'Origin: https://your-frontend.example' \
+  curl -i -X POST https://adgenius-blond.vercel.app/api/auth/login \
+    -H 'Origin: https://adgenius-blond.vercel.app' \
     -H 'Content-Type: application/json' \
-    --data '{"email":"nobody@example.com","password":"WrongPassword123"}'
+    --data '{"identifier":"nobody@example.com","password":"WrongPassword123"}'
   ```
   The expected result is `401 INVALID_CREDENTIALS`, not `403 CSRF_ORIGIN_REJECTED`.
 - **CORS preflight fails**: confirm the deployed origin appears in

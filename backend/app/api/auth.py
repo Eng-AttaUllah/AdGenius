@@ -1,4 +1,4 @@
-"""Authentication API endpoints: email/password, sessions and Google OAuth."""
+"""Authentication API endpoints: email/username password login, sessions and Google OAuth."""
 
 from __future__ import annotations
 

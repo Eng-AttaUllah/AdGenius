@@ -7,9 +7,9 @@ evidence-based business profile and marketing strategy, writes distinct ad copy,
 AI visuals, and composes polished advertisements with your logo and product images. Every
 advertisement can be customized, resized, regenerated and versioned from the browser.
 
-Every workspace is protected by account authentication: email/password with Argon2id hashing
-and database-backed sessions, optional Google OAuth 2.0/OIDC with PKCE, email verification and
-password reset. Projects, ads, brand kits, uploads and generated media are isolated per user.
+Every workspace is protected by account authentication: email-or-username/password with Argon2id
+hashing and database-backed sessions, optional Google OAuth 2.0/OIDC with PKCE, email verification
+and password reset. Projects, ads, brand kits, uploads and generated media are isolated per user.
 
 ![Stack](https://img.shields.io/badge/Next.js-16-black)
 ![Stack](https://img.shields.io/badge/React-19-149eca)
@@ -172,7 +172,7 @@ OPENAI_API_KEY=sk-...
 SESSION_SECRET=<a long random string>
 ```
 
-For local email/password authentication, `SESSION_SECRET` can be left blank during development
+For local email-or-username/password authentication, `SESSION_SECRET` can be left blank during development
 (an ephemeral key is generated), but set a strong value for stable sessions/OAuth state across
 restarts and always in production. To enable Google sign-in and password-reset/verification
 emails, configure the Google OAuth and SMTP variables in `.env.example` as documented in
@@ -306,7 +306,7 @@ environment. Frontend-only values belong in the frontend process environment or
 | `SESSION_SECRET` | *(empty)* | HMAC key for signed OAuth state cookies. Required in production; generate a long random value. |
 | `GOOGLE_CLIENT_ID` | *(empty)* | Google Cloud OAuth 2.0 Web client ID. Leave blank to disable Google sign-in with a clear UI note. |
 | `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret (backend only; never expose to the browser). |
-| `GOOGLE_REDIRECT_URI` | `http://localhost:3000/api/auth/google/callback` | Exact authorized redirect URI registered in Google Cloud; must match the frontend callback URL. |
+| `GOOGLE_REDIRECT_URI` | *(derived from `FRONTEND_URL`)* | Exact authorized redirect URI registered in Google Cloud; must match the frontend callback URL. Falls back to `${FRONTEND_URL}/api/auth/google/callback` when blank. |
 | `SMTP_HOST` | *(empty)* | SMTP server host for verification/reset emails. Missing host or from address reports delivery unconfigured. |
 | `SMTP_PORT` | `587` | SMTP port (use `465` with `SMTP_USE_SSL=true` for implicit TLS). |
 | `SMTP_USERNAME` | *(empty)* | Optional SMTP username. |
@@ -382,7 +382,7 @@ Base URL: `http://127.0.0.1:8000`. Interactive docs are at `/docs` (Swagger UI) 
 | `GET /api/health` | Status, configured models and `ai_configured` flag (never exposes the key). |
 | `GET /api/auth/config` | Public auth capabilities (`google_oauth_configured`, `email_delivery_configured`, password policy). |
 | `POST /api/auth/register` | Create an email/password account (full name, optional username, terms) and start a session. |
-| `POST /api/auth/login` | Sign in with email/password or remember-me; sets HttpOnly session cookie. |
+| `POST /api/auth/login` | Sign in with email or username + password (optional remember-me); sets HttpOnly session cookie. |
 | `POST /api/auth/logout` | Revoke the current DB session and clear the session cookie. |
 | `GET /api/auth/me` | Return the authenticated user profile/security state. |
 | `GET /api/auth/google/login` | Start Google OAuth 2.0/OIDC login (state, nonce, PKCE); `intent=link` requires auth. |

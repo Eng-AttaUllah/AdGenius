@@ -94,12 +94,12 @@ def auth_rate_limit(request: Request) -> None:
         )
 
 
-def _login_failure_key(request: Request, email: str) -> str:
-    return f"login:{_client_ip(request)}:{email.strip().lower()}"
+def _login_failure_key(request: Request, identifier: str) -> str:
+    return f"login:{_client_ip(request)}:{identifier.strip().lower()}"
 
 
-def assert_login_not_limited(request: Request, email: str) -> None:
-    if _login_failure_limiter.is_blocked(_login_failure_key(request, email)):
+def assert_login_not_limited(request: Request, identifier: str) -> None:
+    if _login_failure_limiter.is_blocked(_login_failure_key(request, identifier)):
         raise AppError(
             "RATE_LIMITED",
             "Too many sign-in attempts. Please wait a few minutes and try again.",
@@ -107,12 +107,12 @@ def assert_login_not_limited(request: Request, email: str) -> None:
         )
 
 
-def record_login_failure(request: Request, email: str) -> None:
-    _login_failure_limiter.record(_login_failure_key(request, email))
+def record_login_failure(request: Request, identifier: str) -> None:
+    _login_failure_limiter.record(_login_failure_key(request, identifier))
 
 
-def clear_login_failures(request: Request, email: str) -> None:
-    _login_failure_limiter.reset_key(_login_failure_key(request, email))
+def clear_login_failures(request: Request, identifier: str) -> None:
+    _login_failure_limiter.reset_key(_login_failure_key(request, identifier))
 
 
 def reset_auth_limits() -> None:

@@ -7,7 +7,12 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
 import { useAuth } from "@/components/auth/auth-context";
-import { authErrorMessage, safeNextPath } from "@/components/auth/auth-messages";
+import {
+  EMAIL_PATTERN,
+  USERNAME_PATTERN,
+  authErrorMessage,
+  safeNextPath,
+} from "@/components/auth/auth-messages";
 import { GoogleAuthButton } from "@/components/auth/google-button";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { ApiError } from "@/services/api";
@@ -18,10 +23,10 @@ function LoginForm() {
   const next = safeNextPath(searchParams.get("next"));
   const { user, loading, login } = useAuth();
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -38,11 +43,17 @@ function LoginForm() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const nextErrors: { email?: string; password?: string } = {};
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) nextErrors.email = "Enter your email address.";
-    else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail)) {
-      nextErrors.email = "Enter a valid email address.";
+    const nextErrors: { identifier?: string; password?: string } = {};
+    const trimmedIdentifier = identifier.trim();
+    if (!trimmedIdentifier) {
+      nextErrors.identifier = "Enter your email or username.";
+    } else if (trimmedIdentifier.includes("@")) {
+      if (!EMAIL_PATTERN.test(trimmedIdentifier)) {
+        nextErrors.identifier = "Enter a valid email address.";
+      }
+    } else if (!USERNAME_PATTERN.test(trimmedIdentifier.toLowerCase())) {
+      nextErrors.identifier =
+        "Enter a valid username: 3–30 letters, numbers, dots, dashes or underscores.";
     }
     if (!password) nextErrors.password = "Enter your password.";
     setErrors(nextErrors);
@@ -51,7 +62,7 @@ function LoginForm() {
 
     setSubmitting(true);
     try {
-      await login({ email: trimmedEmail, password, remember_me: remember });
+      await login({ identifier: trimmedIdentifier, password, remember_me: remember });
       router.replace(next);
       router.refresh();
     } catch (err) {
@@ -96,21 +107,24 @@ function LoginForm() {
 
       <Card className="p-6 sm:p-7">
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <Field label="Email address" htmlFor="login-email" required error={errors.email}>
+          <Field label="Email or username" htmlFor="login-identifier" required error={errors.identifier}>
             <Input
-              id="login-email"
-              type="email"
-              value={email}
+              id="login-identifier"
+              type="text"
+              value={identifier}
               onChange={(event) => {
-                setEmail(event.target.value);
-                setErrors((current) => ({ ...current, email: undefined }));
+                setIdentifier(event.target.value);
+                setErrors((current) => ({ ...current, identifier: undefined }));
                 setFormError(null);
               }}
-              placeholder="you@example.com"
-              autoComplete="email"
+              placeholder="you@example.com or your username"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               maxLength={320}
               disabled={submitting}
-              aria-invalid={Boolean(errors.email)}
+              autoFocus
+              aria-invalid={Boolean(errors.identifier)}
             />
           </Field>
 
@@ -168,7 +182,7 @@ function LoginForm() {
 
         <p className="mt-5 flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
           <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-          Sign-in is protected with secure sessions. Forgot your password? You can reset it by email.
+          Sign in is protected with secure sessions. Use your email or username with your password. Forgot your password? You can reset it by email.
         </p>
       </Card>
     </AuthShell>

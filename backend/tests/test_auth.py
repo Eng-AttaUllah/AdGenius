@@ -57,6 +57,15 @@ def _login(client: TestClient, *, email: str = EMAIL, password: str = PASSWORD, 
     )
 
 
+def _login_identifier(
+    client: TestClient, *, identifier: str, password: str = PASSWORD, **extra
+):
+    return client.post(
+        "/api/auth/login",
+        json={"identifier": identifier, "password": password, **extra},
+    )
+
+
 def _sha256(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
@@ -287,6 +296,50 @@ def test_login_logout_session_persistence_expiry_and_generic_errors(anon_client)
     disabled = _login(anon_client)
     assert disabled.status_code == 403
     assert disabled.json()["detail"]["code"] == "ACCOUNT_DISABLED"
+
+
+def test_login_with_email_or_username(anon_client):
+    assert _register(anon_client, username="ada").status_code == 201
+    assert anon_client.post("/api/auth/logout").status_code == 200
+
+    # Username login is normalized and case-insensitive.
+    by_username = _login_identifier(
+        anon_client, identifier="  ADA  ", password=PASSWORD
+    )
+    assert by_username.status_code == 200, by_username.text
+    assert by_username.json()["email"] == EMAIL
+    assert anon_client.post("/api/auth/logout").status_code == 200
+
+    # Email login continues to work through the same identifier field.
+    by_email = _login_identifier(
+        anon_client, identifier="  ADA@Example.com ", password=PASSWORD
+    )
+    assert by_email.status_code == 200, by_email.text
+    assert anon_client.post("/api/auth/logout").status_code == 200
+
+    # The legacy email field remains accepted for compatibility.
+    legacy = _login(anon_client, email="ada@example.com", password=PASSWORD)
+    assert legacy.status_code == 200, legacy.text
+    assert anon_client.post("/api/auth/logout").status_code == 200
+
+    # Unknown usernames and emails produce the same generic error.
+    unknown_username = _login_identifier(
+        anon_client, identifier="missing_user", password="SomePassword123"
+    )
+    unknown_email = _login_identifier(
+        anon_client, identifier="missing@example.com", password="SomePassword123"
+    )
+    assert unknown_username.status_code == unknown_email.status_code == 401
+    assert unknown_username.json()["detail"]["code"] == "INVALID_CREDENTIALS"
+    assert (
+        unknown_username.json()["detail"]["message"]
+        == unknown_email.json()["detail"]["message"]
+    )
+
+    invalid_identifier = _login_identifier(
+        anon_client, identifier="not a username", password=PASSWORD
+    )
+    assert invalid_identifier.status_code == 422
 
 
 def test_login_failure_throttle_and_auth_endpoint_rate_limit(anon_client, monkeypatch):

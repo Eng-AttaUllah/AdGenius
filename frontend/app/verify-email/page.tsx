@@ -159,21 +159,36 @@ function VerifyEmailContent() {
                   <MailCheck className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <h2 className="mt-4 font-display text-xl font-bold text-slate-900">
-                  Check your inbox
+                  {emailMissingConfig ? "Your account is ready" : "Check your inbox"}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  We created your account and issued a verification link
-                  {email ? (
+                  {emailMissingConfig ? (
                     <>
-                      {" "}for <span className="font-semibold text-slate-800">{email}</span>
+                      We created your account
+                      {email ? (
+                        <>
+                          {" "}for <span className="font-semibold text-slate-800">{email}</span>
+                        </>
+                      ) : null}
+                      . Email delivery isn&apos;t configured yet, so you can continue to your
+                      dashboard now and verify later.
                     </>
-                  ) : null}
-                  . Open the link in the email to verify your address.
+                  ) : (
+                    <>
+                      We created your account and issued a verification link
+                      {email ? (
+                        <>
+                          {" "}for <span className="font-semibold text-slate-800">{email}</span>
+                        </>
+                      ) : null}
+                      . Open the link in the email to verify your address.
+                    </>
+                  )}
                 </p>
                 {emailMissingConfig ? (
                   <Alert tone="warning" title="Email delivery isn't configured" className="mt-4">
-                    This server can&apos;t send email yet. Add SMTP settings to the backend environment so
-                    verification links can reach your inbox.
+                    Add SMTP settings to the backend environment so verification links can reach
+                    your inbox.
                   </Alert>
                 ) : null}
                 {user ? (

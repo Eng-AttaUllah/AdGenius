@@ -40,6 +40,7 @@ from app.utils.rate_limit import (
 )
 from app.utils.security import (
     normalize_email,
+    normalize_login_identifier,
     normalize_username,
     validate_password_strength,
 )
@@ -318,6 +319,12 @@ def _find_user_by_email(db: Session, email: str) -> User | None:
     return db.scalar(select(User).where(func.lower(User.email) == normalized))
 
 
+def _find_user_by_identifier(db: Session, identifier: str) -> User | None:
+    if "@" in identifier:
+        return _find_user_by_email(db, identifier)
+    return db.scalar(select(User).where(func.lower(User.username) == identifier))
+
+
 def register_user(db: Session, payload: RegisterRequest) -> User:
     email = normalize_email(payload.email)
     username = normalize_username(payload.username)
@@ -377,28 +384,36 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
 
 
 def authenticate_user(db: Session, request: Request, payload: LoginRequest) -> User:
-    email = normalize_email(payload.email)
-    assert_login_not_limited(request, email)
-    user = _find_user_by_email(db, email)
+    identifier = normalize_login_identifier(payload.identifier)
+    assert_login_not_limited(request, identifier)
+    user = _find_user_by_identifier(db, identifier)
 
     if user is None or not user.password_hash:
         _dummy_password_check(payload.password)
-        record_login_failure(request, email)
-        raise AppError("INVALID_CREDENTIALS", "Incorrect email or password.", 401)
+        record_login_failure(request, identifier)
+        raise AppError(
+            "INVALID_CREDENTIALS",
+            "Incorrect email or username, or password.",
+            401,
+        )
 
     if not verify_password(user.password_hash, payload.password):
-        record_login_failure(request, email)
-        raise AppError("INVALID_CREDENTIALS", "Incorrect email or password.", 401)
+        record_login_failure(request, identifier)
+        raise AppError(
+            "INVALID_CREDENTIALS",
+            "Incorrect email or username, or password.",
+            401,
+        )
 
     if not user.is_active:
-        record_login_failure(request, email)
+        record_login_failure(request, identifier)
         raise AppError(
             "ACCOUNT_DISABLED",
             "This account is disabled. Please contact support.",
             403,
         )
 
-    clear_login_failures(request, email)
+    clear_login_failures(request, identifier)
     return user
 
 

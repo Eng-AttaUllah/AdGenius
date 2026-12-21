@@ -8,8 +8,10 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { useAuth } from "@/components/auth/auth-context";
 import {
+  EMAIL_PATTERN,
   PASSWORD_HELP,
   PASSWORD_PATTERN,
+  USERNAME_PATTERN,
   authErrorMessage,
   safeNextPath,
 } from "@/components/auth/auth-messages";
@@ -59,11 +61,11 @@ function RegisterForm() {
 
     if (trimmedName.length < 2) nextErrors.full_name = "Enter your full name.";
     else if (trimmedName.length > 120) nextErrors.full_name = "Keep your name under 120 characters.";
-    if (trimmedUsername && !/^[a-z0-9_.-]{3,30}$/.test(trimmedUsername)) {
+    if (trimmedUsername && !USERNAME_PATTERN.test(trimmedUsername)) {
       nextErrors.username = "Use 3–30 characters: letters, numbers, dots, dashes or underscores.";
     }
     if (!trimmedEmail) nextErrors.email = "Enter your email address.";
-    else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedEmail)) {
+    else if (!EMAIL_PATTERN.test(trimmedEmail)) {
       nextErrors.email = "Enter a valid email address.";
     }
     if (!PASSWORD_PATTERN.test(password)) nextErrors.password = PASSWORD_HELP;
@@ -132,12 +134,19 @@ function RegisterForm() {
                 }}
                 placeholder="Ada Lovelace"
                 autoComplete="name"
+                autoFocus
                 maxLength={120}
                 disabled={submitting}
                 aria-invalid={Boolean(errors.full_name)}
               />
             </Field>
-            <Field label="Username" htmlFor="register-username" optional error={errors.username}>
+            <Field
+              label="Username"
+              htmlFor="register-username"
+              optional
+              error={errors.username}
+              hint="For sign-in"
+            >
               <Input
                 id="register-username"
                 value={username}
@@ -148,6 +157,8 @@ function RegisterForm() {
                 }}
                 placeholder="ada.lovelace"
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 maxLength={30}
                 disabled={submitting}
                 aria-invalid={Boolean(errors.username)}
@@ -167,6 +178,8 @@ function RegisterForm() {
               }}
               placeholder="you@example.com"
               autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               maxLength={320}
               disabled={submitting}
               aria-invalid={Boolean(errors.email)}

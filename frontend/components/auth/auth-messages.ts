@@ -25,7 +25,7 @@ export function authErrorMessage(code: string | null | undefined): string | null
     case "account_disabled":
       return "This account has been disabled. Contact support if you believe this is a mistake.";
     case "INVALID_CREDENTIALS":
-      return "Incorrect email or password.";
+      return "Incorrect email or username, or password.";
     case "EMAIL_IN_USE":
       return "An account with this email already exists.";
     case "USERNAME_IN_USE":
@@ -46,6 +46,8 @@ export function authErrorMessage(code: string | null | undefined): string | null
 
 export const PASSWORD_HELP = "At least 10 characters with at least one letter and one number.";
 export const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{10,}$/;
+export const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+export const USERNAME_PATTERN = /^[a-z0-9_.-]{3,30}$/;
 
 export function safeNextPath(value: string | null): string {
   const candidate = value?.trim();

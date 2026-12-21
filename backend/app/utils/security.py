@@ -36,6 +36,18 @@ def normalize_username(value: str | None) -> str | None:
     return cleaned
 
 
+def normalize_login_identifier(value: str) -> str:
+    """Normalize an email or username used for password login."""
+    cleaned = (value or "").strip()
+    if not cleaned:
+        raise ValueError("Enter your email or username.")
+    if "@" in cleaned:
+        return normalize_email(cleaned)
+    if not _USERNAME_RE.match(cleaned.lower()):
+        raise ValueError("Enter a valid email or username.")
+    return cleaned.lower()
+
+
 def validate_password_strength(value: str) -> str:
     """Backend-side password policy used by every password-setting endpoint."""
     if not isinstance(value, str):

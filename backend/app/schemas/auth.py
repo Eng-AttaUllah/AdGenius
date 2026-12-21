@@ -10,6 +10,7 @@ from app.utils.security import (
     PASSWORD_MAX_LENGTH,
     PASSWORD_MIN_LENGTH,
     normalize_email,
+    normalize_login_identifier,
     normalize_username,
     validate_password_strength,
 )
@@ -71,16 +72,22 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=320)
+    model_config = ConfigDict(populate_by_name=True)
+
+    identifier: str = Field(
+        min_length=3,
+        max_length=320,
+        validation_alias=AliasChoices("identifier", "email", "username"),
+    )
     password: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
     remember_me: bool = Field(
         default=False, validation_alias=AliasChoices("remember_me", "remember")
     )
 
-    @field_validator("email")
+    @field_validator("identifier")
     @classmethod
-    def clean_email(cls, value: str) -> str:
-        return normalize_email(value)
+    def clean_identifier(cls, value: str) -> str:
+        return normalize_login_identifier(value)
 
 
 class ForgotPasswordRequest(BaseModel):
