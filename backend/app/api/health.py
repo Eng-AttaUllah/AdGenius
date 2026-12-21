@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from app import __version__
 from app.config import get_settings
@@ -12,7 +12,8 @@ router = APIRouter(tags=["system"])
 
 
 @router.get("/health", response_model=HealthOut)
-def health() -> HealthOut:
+def health(response: Response) -> HealthOut:
+    response.headers["Cache-Control"] = "no-store"
     settings = get_settings()
     configured = settings.ai_configured
     return HealthOut(

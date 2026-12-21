@@ -36,9 +36,11 @@ are server-side in `backend/app/services/ai/`.
 
 ## 2. Data model
 
-The schema is managed by Alembic (`backend/alembic/`) and uses SQLite with SQLAlchemy 2
-(`backend/database/adgenius.db`). See [`DATABASE.md`](DATABASE.md) for configuration,
-migration and inspection commands.
+The schema is managed by Alembic (`backend/alembic/`) and currently uses SQLite with SQLAlchemy 2
+(`backend/database/adgenius.db`). Database access is kept behind
+`backend/app/database/session.py` (engine factory and backend detection) so a future
+PostgreSQL/Supabase switch does not require route or service rewrites. See
+[`DATABASE.md`](DATABASE.md) for configuration, migration and inspection commands.
 
 - **User** — owner record for projects and brand kits (`users`), including Argon2id password hash
   (nullable for Google-only accounts), optional username, Google `sub` ID, auth provider, email
@@ -168,7 +170,8 @@ optimistically redirects protected pages without a cookie, while the FastAPI dep
 every request and `AuthProvider` restores session state after refresh. All project/ad/business/upload/
 account/favorite/trash/media routes derive ownership from the authenticated user and return 401/404
 for unauthenticated or unowned resources. CSRF middleware rejects untrusted Origins/Referers and
-cross-site unsafe requests.
+cross-site unsafe requests. CORS and CSRF allow-lists use `FRONTEND_URL` plus Vercel's production,
+deployment and branch hostnames; localhost origins are only added outside production.
 
 ## 5. Ad customization model
 
@@ -206,6 +209,7 @@ contrast.
 ## 7. Frontend structure
 
 - `components/app-shell.tsx` — session guard/loading redirect, desktop sidebar, mobile drawer and backend health indicator.
+- `components/sidebar/use-health.ts` — bounded health check with an 8-second timeout, single in-flight request, visibility-aware polling and manual retry; connected state reflects API reachability separately from AI configuration.
 - `components/auth/` — root `AuthProvider`, responsive auth shell, Google availability button, auth error mapping and safe `next` handling.
 - `frontend/proxy.ts` — Next.js 16 optimistic protected-route cookie guard (redirects unauthenticated users to `/login?next=...`; backend remains source of truth).
 - `app/login`, `app/register`, `app/forgot-password`, `app/reset-password`, `app/verify-email` — public auth pages; `app/settings` — profile/avatar/name/username, read-only verified email, password, connected providers, sign out, plan/usage.

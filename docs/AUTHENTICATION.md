@@ -19,8 +19,8 @@ Never commit real secrets or expose the Google client secret/SMTP password to th
 | Variable | Example | Notes |
 | --- | --- | --- |
 | `DATABASE_URL` | `sqlite:///./database/adgenius.db` | Relative SQLite paths resolve from `backend/`. |
-| `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for links, redirects, CORS and CSRF checks. |
-| `BACKEND_URL` | `http://localhost:8000` | Public backend URL; also read at runtime by the Next.js proxy (`/api/*`, `/media/*`). |
+| `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for links, redirects, CORS and CSRF checks. Production: `https://adgenius-blond.vercel.app` (no trailing slash). |
+| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL read by the Next.js proxy (`/api/*`, `/media/*`). On Vercel the service binding injects it; do not set it manually. |
 | `SESSION_SECRET` | long random value | HMAC key for signed OAuth state cookies. Required when `ENVIRONMENT=production`. Generate with `python -c "import secrets; print(secrets.token_urlsafe(64))"`. |
 | `GOOGLE_CLIENT_ID` | `...apps.googleusercontent.com` | Google OAuth Web client ID. Leave blank to disable Google buttons with a setup note. |
 | `GOOGLE_CLIENT_SECRET` | `GOCSPX-...` | Backend-only Google OAuth secret. |
@@ -65,8 +65,10 @@ cookies are automatically marked `Secure` in production and on HTTPS requests.
    BACKEND_URL=http://localhost:8000
    ```
    For production, change `GOOGLE_REDIRECT_URI` to the production HTTPS callback above and set
-   `FRONTEND_URL` to the public production origin. `BACKEND_URL` is injected by the Vercel
-   service binding in the deployed multi-service setup; do not hard-code it in `vercel.json`.
+   `FRONTEND_URL` to the public production origin (for example
+   `https://adgenius-blond.vercel.app`). `BACKEND_URL` is injected by the Vercel service binding
+   in the deployed multi-service setup; do not hard-code it in `vercel.json`. Redeploy after
+   changing Vercel environment variables.
 6. Restart the backend after changing environment variables, then verify:
    ```bash
    curl http://127.0.0.1:8000/api/auth/config
@@ -117,9 +119,10 @@ test SMTP server such as Mailpit/MailHog, use its host/port and leave credential
   `Secure` in production/HTTPS). Remember-me lasts 30 days; otherwise 12 hours.
 - Logout revokes the DB session and clears the cookie. Password reset revokes all sessions; password
   change revokes other sessions while keeping the current one.
-- Unsafe `/api/*` requests are checked for trusted `Origin`/`Referer` (`FRONTEND_URL` plus local dev
-  origins; same backend origin is allowed). Cross-site `Sec-Fetch-Site` is rejected. SameSite Lax
-  cookies add defense in depth.
+- Unsafe `/api/*` requests are checked for trusted `Origin`/`Referer` (`FRONTEND_URL`, Vercel's
+  production/deployment/branch hostnames, and local dev origins outside production; the same
+  backend origin is also allowed). Cross-site `Sec-Fetch-Site` is rejected. SameSite Lax cookies
+  add defense in depth.
 - Next.js `frontend/proxy.ts` redirects protected pages to `/login?next=...` when the session cookie
   is absent. The client `AuthProvider` restores `/api/auth/me` after refresh, and the backend rejects
   expired/revoked/tampered sessions; API 401 events clear client auth state.
@@ -174,6 +177,19 @@ tables and unique indexes. See [`DATABASE.md`](DATABASE.md).
 - **`SESSION_SECRET_MISSING`**: set `SESSION_SECRET` in production.
 - **`email_delivery_configured: false`**: set `SMTP_HOST` and `SMTP_FROM_EMAIL`; check warnings in
   forgot/resend responses and Settings.
+- **`CSRF_ORIGIN_REJECTED` on login/register/settings**: set `FRONTEND_URL` to the exact public
+  frontend origin and redeploy the backend. A production value of `http://localhost:3000` will
+  reject the deployed origin. Verify with:
+  ```bash
+  curl -i -X POST https://your-frontend.example/api/auth/login \
+    -H 'Origin: https://your-frontend.example' \
+    -H 'Content-Type: application/json' \
+    --data '{"email":"nobody@example.com","password":"WrongPassword123"}'
+  ```
+  The expected result is `401 INVALID_CREDENTIALS`, not `403 CSRF_ORIGIN_REJECTED`.
+- **CORS preflight fails**: confirm the deployed origin appears in
+  `access-control-allow-origin` for `GET /api/health` with that `Origin` header, and that
+  `FRONTEND_URL` is set. Do not use wildcard origins with credentialed requests.
 - **Cookies not sticking behind a proxy**: forward `Set-Cookie` headers (the Next.js proxy does this
   via `getSetCookie()`) and ensure HTTPS/secure cookie settings and trusted origins match.
 - **`account_link_required`**: an email/password account already exists for that email. Sign in with

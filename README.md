@@ -251,9 +251,33 @@ The root `vercel.json` deploys the repository as one Vercel project with two ser
 - **backend** (`backend/`, FastAPI, entrypoint `app.main:app`) — internal/private. The frontend's
   Route Handlers call it via a service binding that injects `BACKEND_URL` at runtime.
 
-Set `OPENAI_API_KEY` in the Vercel project environment variables. Leave `BACKEND_URL` unset in
-Vercel; the service binding provides it. For local multi-service testing, run `vercel dev
---local` from the repository root.
+Set these in the Vercel project's **Production** environment variables:
+
+```dotenv
+FRONTEND_URL=https://adgenius-blond.vercel.app
+SESSION_SECRET=<a long random value>
+OPENAI_API_KEY=<server-side key, optional for API connectivity>
+```
+
+`OPENAI_API_KEY` is only needed for AI features. The API connection status works without it.
+Leave `BACKEND_URL` unset in Vercel; the service binding provides it. Do not add a
+`NEXT_PUBLIC_BACKEND_URL` or `NEXT_PUBLIC_API_URL`; the browser intentionally uses same-origin
+`/api/*` and `/media/*` through the Next.js proxy. Redeploy the project after changing any
+environment variable. For local multi-service testing, run `vercel dev --local` from the
+repository root.
+
+The sidebar status is a real API check, not a page-load indicator:
+
+- **Checking API connection...** — the request is still in progress.
+- **API Connected** — `GET /api/health` returned a valid response. A missing AI key is shown as
+  an AI setup note, not as an API outage.
+- **API Unavailable** — the request failed or timed out; use **Retry** after checking the
+  backend and network.
+
+If the browser reports `CSRF_ORIGIN_REJECTED` or a CORS failure, confirm `FRONTEND_URL` exactly
+matches the public frontend origin and redeploy. Vercel's production/deployment hostnames are
+also accepted automatically, but setting `FRONTEND_URL` is still required for email links and
+OAuth redirects.
 
 > **Storage note:** Vercel Functions have ephemeral `/tmp` storage (the backend uses
 > `/tmp/adgenius` when `VERCEL` is set). Local SQLite data and uploaded/generated media are not
@@ -277,8 +301,8 @@ environment. Frontend-only values belong in the frontend process environment or
 | `OPENAI_BASE_URL` | *(empty)* | Optional OpenAI-compatible base URL (proxy/gateway). Leave blank for OpenAI. |
 | `DATABASE_URL` | `sqlite:///./database/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from `backend/` (file: `backend/database/adgenius.db`). |
 | `STORAGE_DIR` | `storage` | Root for uploads and generated media. Relative paths resolve from the repo root. |
-| `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for email links, OAuth redirects, CORS/CSRF checks and post-login redirects. |
-| `BACKEND_URL` | `http://localhost:8000` | Public backend URL and runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`); on Vercel the service binding injects it. |
+| `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for email links, OAuth redirects, CORS/CSRF checks and post-login redirects. Set to `https://adgenius-blond.vercel.app` in production (no trailing slash). |
+| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`). Never exposed to the browser. On Vercel the service binding injects it; do not set it manually. |
 | `SESSION_SECRET` | *(empty)* | HMAC key for signed OAuth state cookies. Required in production; generate a long random value. |
 | `GOOGLE_CLIENT_ID` | *(empty)* | Google Cloud OAuth 2.0 Web client ID. Leave blank to disable Google sign-in with a clear UI note. |
 | `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret (backend only; never expose to the browser). |
@@ -469,9 +493,11 @@ also covered. No test touches the local/production database or external network.
   serif families); system fonts such as DejaVu Serif/Noto are used when available. For best
   results on minimal servers, install common fonts (e.g. `fonts-dejavu-core`,
   `fonts-noto-core`).
-- Single-process SQLite and local storage are ideal for local use and demos. On Vercel, local
-  storage defaults to ephemeral `/tmp/adgenius`; for multi-user production deployment, move to a
-  managed database, durable object storage and a background job queue.
+- SQLite is intentionally retained for local development and the current deployment. On Vercel,
+  SQLite and local media storage default to ephemeral `/tmp`; the database layer is isolated
+  behind SQLAlchemy/Alembic (`backend/app/database/session.py`) so a future move to managed
+  PostgreSQL/Supabase, durable object storage and a background job queue does not require route
+  or service rewrites. See [`docs/DATABASE.md`](docs/DATABASE.md) for the future migration path.
 - Live Google OAuth and live SMTP email delivery require you to configure real Google Cloud OAuth
   credentials and an SMTP provider. Until then, the UI disables Google buttons with a clear note
   and the API reports missing email configuration rather than pretending emails were sent.

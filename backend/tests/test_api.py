@@ -65,10 +65,13 @@ def _generate(client, project_id: str, variations: int = 3, width: int = 1200, h
 def test_health_reports_missing_ai_configuration(client):
     response = client.get("/api/health")
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
     body = response.json()
     assert body["status"] == "ok"
     assert body["ai_configured"] is False
     assert "OPENAI_API_KEY" in body["message"]
+    assert "sk-" not in response.text
+    assert "secret" not in response.text.lower()
 
 
 def test_project_crud_and_not_found_errors(client):

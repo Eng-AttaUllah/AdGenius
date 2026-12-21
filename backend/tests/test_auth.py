@@ -359,6 +359,87 @@ def test_csrf_origin_protection_allows_trusted_and_blocks_untrusted(anon_client)
     assert read_with_evil_origin.status_code == 200
 
 
+def test_csrf_allows_configured_production_frontend_origin(anon_client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "frontend_url", "https://adgenius-blond.vercel.app/")
+    monkeypatch.delenv("VERCEL_PROJECT_PRODUCTION_URL", raising=False)
+    monkeypatch.delenv("VERCEL_BRANCH_URL", raising=False)
+    monkeypatch.delenv("VERCEL_URL", raising=False)
+
+    headers = {
+        "Origin": "https://adgenius-blond.vercel.app",
+        "X-Forwarded-Proto": "https",
+    }
+    payload = {"email": "someone@example.com"}
+    trusted = anon_client.post(
+        "/api/auth/forgot-password",
+        json=payload,
+        headers=headers,
+    )
+    assert trusted.status_code == 200
+
+    evil = anon_client.post(
+        "/api/auth/forgot-password",
+        json=payload,
+        headers={"Origin": "https://evil.example"},
+    )
+    assert evil.status_code == 403
+    assert evil.json()["detail"]["code"] == "CSRF_ORIGIN_REJECTED"
+
+
+def test_production_frontend_origin_can_register_and_login(anon_client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "frontend_url", "https://adgenius-blond.vercel.app")
+    monkeypatch.setattr(settings, "session_secret", "test-session-secret")
+    monkeypatch.delenv("VERCEL_PROJECT_PRODUCTION_URL", raising=False)
+    monkeypatch.delenv("VERCEL_BRANCH_URL", raising=False)
+    monkeypatch.delenv("VERCEL_URL", raising=False)
+
+    headers = {
+        "Origin": "https://adgenius-blond.vercel.app",
+        "X-Forwarded-Proto": "https",
+    }
+    created = anon_client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Production User",
+            "username": "production_user",
+            "email": "production.user@example.com",
+            "password": PASSWORD,
+            "confirm_password": PASSWORD,
+            "accept_terms": True,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+
+    logged_in = anon_client.post(
+        "/api/auth/login",
+        json={"email": "production.user@example.com", "password": PASSWORD},
+        headers=headers,
+    )
+    assert logged_in.status_code == 200, logged_in.text
+    assert logged_in.json()["email"] == "production.user@example.com"
+
+
+def test_allowed_frontend_origins_include_vercel_hosts(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "frontend_url", "https://adgenius-blond.vercel.app/")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "adgenius-blond.vercel.app")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "adgenius-git-main.vercel.app")
+    monkeypatch.setenv("VERCEL_URL", "adgenius-preview-123.vercel.app")
+
+    origins = settings.allowed_frontend_origins
+    assert "https://adgenius-blond.vercel.app" in origins
+    assert "https://adgenius-git-main.vercel.app" in origins
+    assert "https://adgenius-preview-123.vercel.app" in origins
+    assert "http://localhost:3000" not in origins
+    assert "http://127.0.0.1:3000" not in origins
+
+
 def test_production_secure_cookie_and_session_secret_requirement(anon_client, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "environment", "production")

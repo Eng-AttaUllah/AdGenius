@@ -464,9 +464,9 @@ def test_additive_migrations_preserve_legacy_sqlite_database(tmp_path, monkeypat
         )
 
     monkeypatch.setattr(db_session, "engine", legacy_engine)
-    db_session._apply_additive_migrations()
+    db_session._apply_sqlite_additive_migrations()
     # Running again is idempotent.
-    db_session._apply_additive_migrations()
+    db_session._apply_sqlite_additive_migrations()
 
     inspector = inspect(legacy_engine)
     assert {"plan", "updated_at"} <= {column["name"] for column in inspector.get_columns("users")}

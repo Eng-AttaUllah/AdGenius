@@ -1,7 +1,37 @@
 # Database (SQLite + SQLAlchemy + Alembic)
 
-AdGenius AI uses SQLite for local development/testing and SQLAlchemy 2 ORM with portable
-column types so the database can be replaced by PostgreSQL later.
+AdGenius AI uses SQLite for local development/testing and the current deployment, with
+SQLAlchemy 2 ORM and portable column types so the database can be replaced by PostgreSQL
+(Supabase/Neon or another provider) later.
+
+## Current backend choice and future migration path
+
+SQLite is intentionally retained for both local development and the current Vercel deployment.
+The database boundary is kept modular so switching later does not require rewrites of routes,
+services or models:
+
+- `Settings.database_uri` resolves relative SQLite paths and normalizes future
+  `postgres://` / `postgresql://` URLs to the explicit `postgresql+psycopg://` driver.
+- `backend/app/database/session.py` exposes `create_database_engine()`, `database_backend()` and
+  `is_sqlite_database()`. SQLite-only `connect_args`, `PRAGMA` setup and additive compatibility
+  migrations are guarded by the backend name.
+- Models and services use SQLAlchemy 2 and Alembic only; SQLite-specific compatibility logic is
+  kept out of the API and service layers.
+
+When PostgreSQL is needed later:
+
+1. Create a managed PostgreSQL database (for example Supabase or Neon) and install `psycopg`
+   (`pip install "psycopg[binary]"`).
+2. Set `DATABASE_URL` to the provider URL (for example
+   `postgresql+psycopg://user:password@host:5432/dbname?sslmode=require`) in the deployment
+   environment.
+3. Run `alembic upgrade head` against that database and validate auth/CRUD flows.
+4. Add provider-specific pooling/SSL options in `create_database_engine()` if needed.
+
+> **Current Vercel limitation:** relative SQLite paths resolve under `/tmp`, which is ephemeral
+> and per function instance. Accounts and sessions created in the current deployment may be lost
+> on cold starts or seen only by the instance that created them. This is accepted for now; a
+> managed database is required before relying on SQLite for durable production data.
 
 ## Location and configuration
 
@@ -12,7 +42,8 @@ column types so the database can be replaced by PostgreSQL later.
   automatically; existing database files and records are never overwritten or deleted during
   initialization.
 - Engine and session setup lives in `backend/app/database/session.py`:
-  - `engine` — SQLAlchemy engine with `pool_pre_ping=True` and SQLite `PRAGMA foreign_keys=ON`.
+  - `engine` — SQLAlchemy engine created by `create_database_engine()` with `pool_pre_ping=True`
+    and SQLite `PRAGMA foreign_keys=ON` when the backend is SQLite.
   - `SessionLocal` — session factory.
   - `get_db()` — FastAPI-compatible session dependency.
   - `init_db()` — initializes missing directories and brings the schema to Alembic head.

@@ -3,6 +3,7 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,6 +14,51 @@ _REPO_ROOT = BACKEND_DIR.parent
 BASE_DIR = _REPO_ROOT if (_REPO_ROOT / "frontend").is_dir() else BACKEND_DIR
 
 DEFAULT_DATABASE_URL = "sqlite:///./database/adgenius.db"
+_FUTURE_POSTGRES_DRIVER = "psycopg"
+
+
+def _normalize_database_url(raw: str) -> str:
+    """Normalize provider URLs without changing the active SQLite setup.
+
+    SQLite URLs are resolved separately by ``Settings.database_uri``. For a
+    future PostgreSQL/Supabase switch, accept common provider URL prefixes and
+    point SQLAlchemy at psycopg 3 explicitly.
+    """
+    if raw.startswith("postgres://"):
+        return f"postgresql+{_FUTURE_POSTGRES_DRIVER}://{raw.removeprefix('postgres://')}"
+    if raw.startswith("postgresql://"):
+        return f"postgresql+{_FUTURE_POSTGRES_DRIVER}://{raw.removeprefix('postgresql://')}"
+    return raw
+
+_VERCEL_ORIGIN_ENV_VARS = (
+    "VERCEL_PROJECT_PRODUCTION_URL",
+    "VERCEL_BRANCH_URL",
+    "VERCEL_URL",
+)
+
+
+def _normalize_origin(value: str) -> str:
+    """Return a scheme://host[:port] origin, or an empty string if invalid."""
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    if "://" not in raw:
+        raw = f"https://{raw}"
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return ""
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return ""
+    return f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+
+
+def _is_local_origin(origin: str) -> bool:
+    try:
+        host = (urlsplit(origin).hostname or "").lower()
+    except ValueError:
+        return False
+    return host in {"localhost", "127.0.0.1", "::1"}
 
 
 def _writable_root() -> Path:
@@ -119,7 +165,7 @@ class Settings(BaseSettings):
                 base = Path("/tmp") if os.environ.get("VERCEL") else BACKEND_DIR
                 candidate = (base / candidate).resolve()
             return f"sqlite:///{candidate}"
-        return raw
+        return _normalize_database_url(raw)
 
     @property
     def ai_configured(self) -> bool:
@@ -153,12 +199,25 @@ class Settings(BaseSettings):
 
     @property
     def allowed_frontend_origins(self) -> list[str]:
-        origins: list[str] = []
-        candidates = [self.frontend_url.strip()]
+        candidates: list[str] = []
+
+        frontend_origin = _normalize_origin(self.frontend_url)
+        if frontend_origin and (not self.is_production or not _is_local_origin(frontend_origin)):
+            candidates.append(frontend_origin)
+
         if not self.is_production:
             candidates.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
-        for origin in candidates:
-            cleaned = origin.rstrip("/")
+
+        # Vercel exposes the public production hostname and the current
+        # deployment/branch hostnames without a scheme. Including them keeps
+        # CORS and CSRF working for the deployed frontend even before a custom
+        # FRONTEND_URL is added, while still using an explicit allow-list.
+        for env_name in _VERCEL_ORIGIN_ENV_VARS:
+            candidates.append(os.environ.get(env_name, ""))
+
+        origins: list[str] = []
+        for candidate in candidates:
+            cleaned = _normalize_origin(candidate)
             if cleaned and cleaned not in origins:
                 origins.append(cleaned)
         return origins

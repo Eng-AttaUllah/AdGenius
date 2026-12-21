@@ -13,7 +13,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import BACKEND_DIR, Settings
-from app.database import Base, SessionLocal, engine, ensure_database_directory, init_db
+from app.database import (
+    Base,
+    SessionLocal,
+    create_database_engine,
+    database_backend,
+    engine,
+    ensure_database_directory,
+    init_db,
+    is_sqlite_database,
+)
 from app.database import session as db_session
 from app.models import (
     Ad,
@@ -174,8 +183,44 @@ def test_default_database_url_and_directory_creation(tmp_path, monkeypatch):
     assert nested.parent.is_dir()
 
 
+def test_database_engine_factory_keeps_sqlite_configuration():
+    test_engine = create_database_engine("sqlite:///:memory:")
+    try:
+        with test_engine.connect() as connection:
+            assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one() == 1
+    finally:
+        test_engine.dispose()
+
+
+def test_database_url_normalization_is_ready_for_future_postgres(monkeypatch):
+    monkeypatch.delenv("VERCEL", raising=False)
+
+    render_url = Settings(
+        _env_file=None,
+        database_url="postgres://user:pass@db.example.com:5432/adgenius",
+    ).database_uri
+    assert render_url == "postgresql+psycopg://user:pass@db.example.com:5432/adgenius"
+    assert database_backend(render_url) == "postgresql"
+    assert is_sqlite_database(render_url) is False
+    ensure_database_directory(render_url)
+
+    supabase_url = Settings(
+        _env_file=None,
+        database_url="postgresql://postgres:secret@aws-0-region.pooler.supabase.com:6543/postgres",
+    ).database_uri
+    assert supabase_url.startswith("postgresql+psycopg://")
+
+    explicit_url = Settings(
+        _env_file=None,
+        database_url="postgresql+psycopg://user:pass@host/db",
+    ).database_uri
+    assert explicit_url == "postgresql+psycopg://user:pass@host/db"
+
+
 def test_database_connection_and_init_preserves_data(client):
     inspector = inspect(engine)
+    assert database_backend() == "sqlite"
+    assert is_sqlite_database() is True
     assert REQUIRED_TABLES <= set(inspector.get_table_names())
     assert "alembic_version" in set(inspector.get_table_names())
 

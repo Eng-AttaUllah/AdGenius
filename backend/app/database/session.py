@@ -6,12 +6,22 @@ from collections.abc import Generator
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, inspect, text
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import BACKEND_DIR, get_settings
 
 settings = get_settings()
+
+
+def database_backend(database_uri: str | None = None) -> str:
+    """Return the SQLAlchemy backend name for the configured database URL."""
+    uri = database_uri or settings.database_uri
+    return make_url(uri).get_backend_name()
+
+
+def is_sqlite_database(database_uri: str | None = None) -> bool:
+    return database_backend(database_uri) == "sqlite"
 
 
 def ensure_database_directory(database_uri: str | None = None) -> None:
@@ -22,25 +32,43 @@ def ensure_database_directory(database_uri: str | None = None) -> None:
         Path(url.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
 
 
-ensure_database_directory()
+def _configure_sqlite_engine(db_engine: Engine) -> None:
+    """Register SQLite-only connection settings behind the provider boundary."""
 
-_connect_args = {"check_same_thread": False} if settings.database_uri.startswith("sqlite") else {}
-engine = create_engine(
-    settings.database_uri,
-    connect_args=_connect_args,
-    pool_pre_ping=True,
-    future=True,
-)
-
-if settings.database_uri.startswith("sqlite"):
-
-    @event.listens_for(engine, "connect")
+    @event.listens_for(db_engine, "connect")
     def _sqlite_pragmas(dbapi_connection, _connection_record):  # type: ignore[no-untyped-def]
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
+
+
+def create_database_engine(database_uri: str | None = None) -> Engine:
+    """Build an engine with backend-specific options isolated from the ORM.
+
+    The active deployment uses SQLite. A future PostgreSQL/Supabase switch can
+    adjust this factory (pooling, SSL, driver options) without changing models,
+    services or route code.
+    """
+    uri = database_uri or settings.database_uri
+    backend = database_backend(uri)
+    engine_kwargs: dict[str, object] = {
+        "pool_pre_ping": True,
+        "future": True,
+    }
+    if backend == "sqlite":
+        engine_kwargs["connect_args"] = {"check_same_thread": False}
+
+    db_engine = create_engine(uri, **engine_kwargs)
+    if backend == "sqlite":
+        _configure_sqlite_engine(db_engine)
+    return db_engine
+
+
+ensure_database_directory()
+
+engine = create_database_engine()
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
@@ -60,6 +88,8 @@ def get_db() -> Generator[Session, None, None]:
 
 # Small additive migrations keep an existing local SQLite database usable after
 # new workspace features added columns. Fresh databases are created by Alembic.
+# This compatibility path is intentionally SQLite-only; other providers rely on
+# Alembic migrations and the SQLAlchemy models.
 _ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
     "users": {
         "plan": "VARCHAR(30) NOT NULL DEFAULT 'free'",
@@ -104,7 +134,9 @@ _ADDITIVE_UNIQUE_INDEXES: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def _apply_additive_migrations() -> None:
+def _apply_sqlite_additive_migrations() -> None:
+    if engine.dialect.name != "sqlite":
+        return
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names())
     with engine.begin() as connection:
@@ -174,7 +206,8 @@ def init_db() -> None:
         # Existing pre-Alembic / test-created database: add new tables and
         # columns without deleting data, then baseline it at the current head.
         Base.metadata.create_all(bind=engine)
-        _apply_additive_migrations()
+        if engine.dialect.name == "sqlite":
+            _apply_sqlite_additive_migrations()
         _stamp_alembic_head()
         return
 
