@@ -66,7 +66,10 @@ _ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
         "updated_at": "TIMESTAMP",
         "username": "VARCHAR(80)",
         "password_hash": "VARCHAR(255)",
+        "google_id": "VARCHAR(255)",
+        "auth_provider": "VARCHAR(30) NOT NULL DEFAULT 'email'",
         "profile_image": "TEXT",
+        "is_verified": "BOOLEAN NOT NULL DEFAULT FALSE",
         "is_active": "BOOLEAN NOT NULL DEFAULT TRUE",
     },
     "projects": {
@@ -83,6 +86,7 @@ _ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
         "business_profile_id": "VARCHAR(36) REFERENCES business_profiles(id) ON DELETE SET NULL",
     },
     "uploaded_assets": {
+        "owner_id": "VARCHAR(36) REFERENCES users(id) ON DELETE CASCADE",
         "brand_kit_id": "VARCHAR(36) REFERENCES brand_kits(id) ON DELETE CASCADE",
     },
 }
@@ -92,6 +96,11 @@ _ADDITIVE_INDEXES: tuple[tuple[str, str, str], ...] = (
     ("ix_ads_deleted_at", "ads", "deleted_at"),
     ("ix_ads_business_profile_id", "ads", "business_profile_id"),
     ("ix_uploaded_assets_brand_kit_id", "uploaded_assets", "brand_kit_id"),
+    ("ix_uploaded_assets_owner_id", "uploaded_assets", "owner_id"),
+)
+
+_ADDITIVE_UNIQUE_INDEXES: tuple[tuple[str, str, str], ...] = (
+    ("ix_users_google_id", "users", "google_id"),
 )
 
 
@@ -114,6 +123,16 @@ def _apply_additive_migrations() -> None:
             if column in columns:
                 connection.execute(
                     text(f"CREATE INDEX IF NOT EXISTS {index_name} ON {table} ({column})")
+                )
+        for index_name, table, column in _ADDITIVE_UNIQUE_INDEXES:
+            if table not in table_names:
+                continue
+            columns = {item["name"] for item in refreshed.get_columns(table)}
+            if column in columns:
+                connection.execute(
+                    text(
+                        f"CREATE UNIQUE INDEX IF NOT EXISTS {index_name} ON {table} ({column})"
+                    )
                 )
 
 

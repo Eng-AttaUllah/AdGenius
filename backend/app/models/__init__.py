@@ -1,6 +1,8 @@
 from app.models.entities import (
     Ad,
     AdVersion,
+    AuthSession,
+    AuthToken,
     BrandKit,
     BusinessProfile,
     Feedback,
@@ -14,6 +16,8 @@ from app.models.entities import (
 __all__ = [
     "Ad",
     "AdVersion",
+    "AuthSession",
+    "AuthToken",
     "BrandKit",
     "BusinessProfile",
     "Feedback",

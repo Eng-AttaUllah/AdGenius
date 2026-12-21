@@ -7,15 +7,22 @@ import type {
   AdVersion,
   AnalysisResponse,
   Asset,
+  AuthConfig,
+  AuthUser,
   BusinessProfile,
+  ChangePasswordPayload,
   CopyVariationsResponse,
   CreateProfilePayload,
   FavoritesResponse,
   FeedbackPayload,
   FeedbackReceipt,
+  ForgotPasswordResponse,
   HealthStatus,
+  LoginPayload,
   ProjectDetail,
   ProjectSummary,
+  RegisterPayload,
+  ResendVerificationResponse,
   TrashResponse,
   UpdateProfilePayload,
   UploadResponse,
@@ -40,6 +47,19 @@ type ErrorDetail = {
   message?: string;
   fields?: string[];
 };
+
+export const UNAUTHORIZED_EVENT = "adgenius:unauthorized";
+
+const SILENT_401_PATHS = [
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/me",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+  "/api/auth/verify-email",
+  "/api/auth/resend-verification",
+  "/api/auth/change-password",
+];
 
 function extractError(payload: unknown, status: number): ApiError {
   const detail = (payload as { detail?: unknown } | null)?.detail;
@@ -84,6 +104,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       headers,
       cache: "no-store",
+      credentials: "same-origin",
     });
   } catch {
     throw new ApiError(
@@ -104,6 +125,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      typeof window !== "undefined" &&
+      !SILENT_401_PATHS.some((silentPath) => path === silentPath || path.startsWith(`${silentPath}?`))
+    ) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
     throw extractError(data, response.status);
   }
   return data as T;
@@ -114,6 +142,71 @@ function json(method: string, body: unknown): RequestInit {
 }
 
 export const api = {
+  getAuthConfig(): Promise<AuthConfig> {
+    return request<AuthConfig>("/api/auth/config");
+  },
+
+  getMe(): Promise<AuthUser> {
+    return request<AuthUser>("/api/auth/me");
+  },
+
+  register(payload: RegisterPayload): Promise<AuthUser> {
+    return request<AuthUser>("/api/auth/register", json("POST", payload));
+  },
+
+  login(payload: LoginPayload): Promise<AuthUser> {
+    return request<AuthUser>("/api/auth/login", json("POST", payload));
+  },
+
+  logout(): Promise<{ message: string }> {
+    return request<{ message: string }>("/api/auth/logout", { method: "POST" });
+  },
+
+  forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    return request<ForgotPasswordResponse>("/api/auth/forgot-password", json("POST", { email }));
+  },
+
+  resetPassword(token: string, password: string, confirmPassword: string): Promise<{ message: string }> {
+    return request<{ message: string }>(
+      "/api/auth/reset-password",
+      json("POST", { token, password, confirm_password: confirmPassword }),
+    );
+  },
+
+  verifyEmail(token: string): Promise<{ message: string }> {
+    return request<{ message: string }>("/api/auth/verify-email", json("POST", { token }));
+  },
+
+  resendVerification(email?: string): Promise<ResendVerificationResponse> {
+    return request<ResendVerificationResponse>(
+      "/api/auth/resend-verification",
+      json("POST", email ? { email } : {}),
+    );
+  },
+
+  changePassword(payload: ChangePasswordPayload): Promise<{ message: string }> {
+    return request<{ message: string }>("/api/auth/change-password", json("POST", payload));
+  },
+
+  uploadAvatar(file: File): Promise<AuthUser> {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return request<AuthUser>("/api/auth/avatar", { method: "POST", body: form });
+  },
+
+  deleteAvatar(): Promise<AuthUser> {
+    return request<AuthUser>("/api/auth/avatar", { method: "DELETE" });
+  },
+
+  unlinkGoogle(): Promise<AuthUser> {
+    return request<AuthUser>("/api/auth/google/unlink", { method: "POST" });
+  },
+
+  googleLoginUrl(next = "/dashboard", intent: "login" | "link" = "login"): string {
+    const params = new URLSearchParams({ next, intent });
+    return `/api/auth/google/login?${params.toString()}`;
+  },
+
   health(): Promise<HealthStatus> {
     return request<HealthStatus>("/api/health");
   },

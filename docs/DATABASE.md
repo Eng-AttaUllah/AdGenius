@@ -63,17 +63,31 @@ alembic downgrade -1
 ```
 
 SQLite migrations use Alembic batch mode (`render_as_batch=True`) so future column/constraint
-changes remain compatible with SQLite's `ALTER TABLE` limitations. The initial migration is
-`backend/alembic/versions/20261220_7d3fcd2b6b8a_initial_schema.py`.
+changes remain compatible with SQLite's `ALTER TABLE` limitations. Migrations:
+
+- `backend/alembic/versions/20261220_7d3fcd2b6b8a_initial_schema.py` — initial schema.
+- `backend/alembic/versions/20261221_a1f3c9d2e4b5_add_authentication.py` — additive auth migration
+  after `7d3fcd2b6b8a`: preserves existing users/projects/assets, adds `google_id`,
+  `auth_provider`, `is_verified` to `users`; adds `uploaded_assets.owner_id`; creates
+  `auth_sessions` and `auth_tokens` tables plus unique indexes.
 
 ## Tables and relationships
 
 - `users` — account identity/profile fields (`display_name`, `plan` are retained for existing
   APIs and also exposed through the logical aliases `full_name` and `subscription_plan`).
-- `projects` — owned by a user; cascades to its business profile, assets, advertisements and
-  generation history. Logical aliases: `user_id` (`owner_id`), `project_name` (`name`),
-  `project_status` (`status`); `business_name`/`business_category`/`business_description` read
-  the project's normalized business profile.
+  Auth additions: nullable `password_hash` (Google-only accounts), unique nullable `username`,
+  unique nullable `google_id`, `auth_provider` (`email`, `google`, `both`), `is_verified`,
+  `is_active`, `profile_image` (local `profiles/...` path or Google URL). Legacy rows default to
+  `auth_provider='email'`, `is_verified=false`.
+- `auth_sessions` — database-backed login sessions. Stores only SHA-256 `token_hash` (unique),
+  `user_id`, `remember_me`, `expires_at`, `created_at`, `last_seen_at` and `revoked_at`.
+- `auth_tokens` — single-use email verification and password-reset tokens. Stores only SHA-256
+  `token_hash` (unique), `token_type` (`email_verification`/`password_reset`), `user_id`,
+  `expires_at`, `created_at` and `consumed_at`.
+- `projects` — owned by a user (`owner_id`); cascades to its business profile, assets,
+  advertisements and generation history. Logical aliases: `user_id` (`owner_id`), `project_name`
+  (`name`), `project_status` (`status`); `business_name`/`business_category`/`business_description`
+  read the project's normalized business profile.
 - `business_profiles` — one profile per project with JSON columns for structured data
   (`products`, `services`, target audience, colors, USPs, brand identity/strategy). Exposes
   `products_services` and `marketing_strategy` views over those fields.
@@ -83,13 +97,15 @@ changes remain compatible with SQLite's `ALTER TABLE` limitations. The initial m
   `is_favorite` → `is_saved`); copy fields (`headline`, `description`, `tagline`,
   `call_to_action`, `social_caption`) are views over the JSON `copy` column.
 - `brand_kits` — per-user brand assets/colors/fonts, cascading to its uploaded assets.
-- `uploaded_assets` — project or brand-kit files stored by path; aliases `file_name`,
-  `file_path`, `file_type`, `file_size`, `asset_category` map to the existing columns.
+- `uploaded_assets` — project/brand-kit files stored by path, with direct optional `owner_id`
+  plus project/brand-kit ownership fallback; aliases `file_name`, `file_path`, `file_type`,
+  `file_size`, `asset_category` map to the existing columns.
 - `generation_history` — generation attempts linked to a project and optional advertisement.
 - `ad_versions` and `feedback` — existing version history and feedback tables.
 
 All foreign keys use `ON DELETE CASCADE` or `SET NULL` and SQLite enforces them with
-`PRAGMA foreign_keys=ON` on every connection.
+`PRAGMA foreign_keys=ON` on every connection. Existing media files remain under `STORAGE_DIR` and
+are served through the authenticated ownership-checked `/media/{path}` route.
 
 ## Inspect tables
 

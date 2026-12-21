@@ -4,19 +4,31 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__
-from app.api import account, ads, business, favorites, feedback, health, projects, trash, uploads
+from app.api import (
+    account,
+    ads,
+    auth,
+    business,
+    favorites,
+    feedback,
+    health,
+    media,
+    projects,
+    trash,
+    uploads,
+)
 from app.config import get_settings
 from app.database import init_db
-from app.services.file_storage import ensure_storage_dirs, storage_root
+from app.services.file_storage import ensure_storage_dirs
 from app.utils.errors import AppError
 
 logging.basicConfig(
@@ -46,14 +58,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-_origins = []
-for origin in (
-    settings.frontend_url.rstrip("/"),
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-):
-    if origin and origin not in _origins:
-        _origins.append(origin)
+_origins = settings.allowed_frontend_origins
 
 app.add_middleware(
     CORSMiddleware,
@@ -62,6 +67,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def csrf_origin_protection(request: Request, call_next):
+    """Reject unsafe cross-site API requests in addition to SameSite cookies."""
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith(
+        "/api/"
+    ):
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        referer = (request.headers.get("referer") or "").strip()
+        fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+        request_origin = f"{request.url.scheme}://{request.url.netloc}".rstrip("/")
+        allowed = set(settings.allowed_frontend_origins) | {request_origin}
+
+        reject = False
+        if origin:
+            reject = origin not in allowed
+        elif referer:
+            parsed = urlsplit(referer)
+            referer_origin = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+            reject = bool(parsed.scheme and parsed.netloc) and referer_origin not in allowed
+        elif fetch_site in {"cross-site", "same-site"}:
+            reject = True
+
+        if reject:
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": {
+                        "code": "CSRF_ORIGIN_REJECTED",
+                        "message": "This request was blocked because it came from an untrusted origin.",
+                        "fields": [],
+                    }
+                },
+            )
+    return await call_next(request)
 
 
 def _error_response(status_code: int, code: str, message: str, fields: list | None = None) -> JSONResponse:
@@ -134,6 +175,7 @@ def root() -> dict[str, str]:
 
 
 app.include_router(health.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
 app.include_router(projects.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 app.include_router(business.router, prefix="/api")
@@ -142,7 +184,4 @@ app.include_router(favorites.router, prefix="/api")
 app.include_router(trash.router, prefix="/api")
 app.include_router(account.router, prefix="/api")
 app.include_router(feedback.router, prefix="/api")
-
-# Serve uploaded and generated media. Paths are random ids and validated on
-# write; the frontend references them via the Next.js /media rewrite.
-app.mount("/media", StaticFiles(directory=str(storage_root())), name="media")
+app.include_router(media.router)

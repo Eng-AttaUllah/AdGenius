@@ -243,7 +243,15 @@ export type AccountUsage = {
 export type Account = {
   id: string;
   display_name: string;
+  full_name: string | null;
+  username: string | null;
   email: string | null;
+  profile_image: string | null;
+  auth_provider: string;
+  is_verified: boolean;
+  google_linked: boolean;
+  has_password: boolean;
+  linked_providers: string[];
   plan: AccountPlan;
   usage: AccountUsage;
   created_at: string;
@@ -252,7 +260,63 @@ export type Account = {
 
 export type AccountUpdatePayload = {
   display_name?: string;
+  username?: string | null;
   email?: string | null;
+};
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  full_name: string;
+  display_name: string;
+  username: string | null;
+  profile_image: string | null;
+  auth_provider: string;
+  is_verified: boolean;
+  is_active: boolean;
+  subscription_plan: string;
+  linked_providers: string[];
+  google_linked: boolean;
+  has_password: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AuthConfig = {
+  google_oauth_configured: boolean;
+  email_delivery_configured: boolean;
+  password_min_length: number;
+  password_max_length: number;
+  session_cookie_name: string;
+};
+
+export type RegisterPayload = {
+  full_name: string;
+  username?: string | null;
+  email: string;
+  password: string;
+  confirm_password: string;
+  accept_terms: boolean;
+};
+
+export type LoginPayload = {
+  email: string;
+  password: string;
+  remember_me?: boolean;
+};
+
+export type ForgotPasswordResponse = {
+  message: string;
+  delivery_configured: boolean;
+  warning: string | null;
+};
+
+export type ResendVerificationResponse = ForgotPasswordResponse;
+
+export type ChangePasswordPayload = {
+  current_password?: string;
+  new_password: string;
+  confirm_new_password: string;
 };
 
 export type FavoriteAd = {

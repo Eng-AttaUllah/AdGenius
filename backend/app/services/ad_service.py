@@ -43,15 +43,24 @@ SETTINGS_FIELDS = (
 MAX_PIXELS = 25_000_000
 
 
-def _get_project(db: Session, project_id: str) -> Project:
-    project = db.get(Project, project_id)
+def _get_project(db: Session, project_id: str, user_id: str) -> Project:
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.owner_id == user_id,
+        )
+    )
     if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
     return project
 
 
-def _get_ad(db: Session, ad_id: str) -> Ad:
-    ad = db.get(Ad, ad_id)
+def _get_ad(db: Session, ad_id: str, user_id: str) -> Ad:
+    ad = db.scalar(
+        select(Ad)
+        .join(Project, Ad.project_id == Project.id)
+        .where(Ad.id == ad_id, Project.owner_id == user_id)
+    )
     if not ad or ad.deleted_at is not None:
         raise NotFoundError("That advertisement could not be found.")
     if ad.project is None or ad.project.deleted_at is not None:
@@ -59,8 +68,8 @@ def _get_ad(db: Session, ad_id: str) -> Ad:
     return ad
 
 
-def get_ad(db: Session, ad_id: str) -> Ad:
-    return _get_ad(db, ad_id)
+def get_ad(db: Session, ad_id: str, user_id: str) -> Ad:
+    return _get_ad(db, ad_id, user_id)
 
 
 def _ensure_strategy(db: Session, project: Project, profile: BusinessProfile) -> dict:
@@ -77,8 +86,13 @@ def _ensure_strategy(db: Session, project: Project, profile: BusinessProfile) ->
     return profile.strategy
 
 
-def generate_ads(db: Session, payload: AdGenerateRequest, background_tasks: BackgroundTasks) -> list[Ad]:
-    project = _get_project(db, payload.project_id)
+def generate_ads(
+    db: Session,
+    payload: AdGenerateRequest,
+    background_tasks: BackgroundTasks,
+    user_id: str,
+) -> list[Ad]:
+    project = _get_project(db, payload.project_id, user_id)
     profile = project.profile
     if not profile:
         raise AppError(
@@ -155,8 +169,10 @@ def generate_ads(db: Session, payload: AdGenerateRequest, background_tasks: Back
     return ads
 
 
-def preview_copy(db: Session, payload: AdGenerateRequest) -> tuple[list[dict], dict]:
-    project = _get_project(db, payload.project_id)
+def preview_copy(
+    db: Session, payload: AdGenerateRequest, user_id: str
+) -> tuple[list[dict], dict]:
+    project = _get_project(db, payload.project_id, user_id)
     profile = project.profile
     if not profile:
         raise AppError("PROFILE_MISSING", "Add business information before generating copy.", 409)
@@ -192,6 +208,7 @@ def _asset_paths(project: Project) -> tuple[str | None, str | None]:
 def _compose_existing(
     db: Session,
     ad: Ad,
+    user_id: str,
     *,
     copy: dict,
     settings: dict,
@@ -204,7 +221,7 @@ def _compose_existing(
             "That image size is too large. Choose dimensions under 25 megapixels.",
             422,
         )
-    project = _get_project(db, ad.project_id)
+    project = _get_project(db, ad.project_id, user_id)
     background_path = ad.background_rel_path if settings.get("background_mode", "image") == "image" else None
     if settings.get("background_mode", "image") == "image":
         if not ad.background_rel_path:
@@ -262,8 +279,8 @@ def _snapshot_version(db: Session, ad: Ad, note: str) -> AdVersion:
     return version
 
 
-def update_ad(db: Session, ad_id: str, payload: AdUpdateRequest) -> Ad:
-    ad = _get_ad(db, ad_id)
+def update_ad(db: Session, ad_id: str, payload: AdUpdateRequest, user_id: str) -> Ad:
+    ad = _get_ad(db, ad_id, user_id)
     if ad.status != "completed" or not ad.image_rel_path:
         raise AppError(
             "AD_NOT_READY",
@@ -288,6 +305,7 @@ def update_ad(db: Session, ad_id: str, payload: AdUpdateRequest) -> Ad:
     image_bytes = _compose_existing(
         db,
         ad,
+        user_id,
         copy=new_copy,
         settings=new_settings,
         width=new_width,
@@ -305,8 +323,8 @@ def update_ad(db: Session, ad_id: str, payload: AdUpdateRequest) -> Ad:
     return ad
 
 
-def restore_version(db: Session, ad_id: str, version_id: str) -> Ad:
-    ad = _get_ad(db, ad_id)
+def restore_version(db: Session, ad_id: str, version_id: str, user_id: str) -> Ad:
+    ad = _get_ad(db, ad_id, user_id)
     if ad.status != "completed" or not ad.image_rel_path:
         raise AppError("AD_NOT_READY", "Wait for the advertisement to finish generating.", 409)
     version = db.get(AdVersion, version_id)
@@ -320,6 +338,7 @@ def restore_version(db: Session, ad_id: str, version_id: str) -> Ad:
     image_bytes = _compose_existing(
         db,
         ad,
+        user_id,
         copy=new_copy,
         settings=snapshot_settings,
         width=width,
@@ -336,8 +355,10 @@ def restore_version(db: Session, ad_id: str, version_id: str) -> Ad:
     return ad
 
 
-def regenerate_ad(db: Session, ad_id: str, background_tasks: BackgroundTasks) -> Ad:
-    ad = _get_ad(db, ad_id)
+def regenerate_ad(
+    db: Session, ad_id: str, background_tasks: BackgroundTasks, user_id: str
+) -> Ad:
+    ad = _get_ad(db, ad_id, user_id)
     if ad.status in {"queued", "generating_background", "composing"}:
         raise AppError("AD_BUSY", "This advertisement is already being generated.", 409)
 
@@ -355,16 +376,16 @@ def regenerate_ad(db: Session, ad_id: str, background_tasks: BackgroundTasks) ->
     return ad
 
 
-def set_saved(db: Session, ad_id: str, saved: bool) -> Ad:
-    ad = _get_ad(db, ad_id)
+def set_saved(db: Session, ad_id: str, saved: bool, user_id: str) -> Ad:
+    ad = _get_ad(db, ad_id, user_id)
     ad.is_saved = saved
     db.commit()
     db.refresh(ad)
     return ad
 
 
-def delete_ad(db: Session, ad_id: str) -> None:
-    ad = _get_ad(db, ad_id)
+def delete_ad(db: Session, ad_id: str, user_id: str) -> None:
+    ad = _get_ad(db, ad_id, user_id)
     project_id = ad.project_id
     ad.deleted_at = utcnow()
     db.flush()
@@ -372,14 +393,14 @@ def delete_ad(db: Session, ad_id: str) -> None:
     db.commit()
 
 
-def list_versions(db: Session, ad_id: str) -> list[AdVersion]:
-    ad = _get_ad(db, ad_id)
+def list_versions(db: Session, ad_id: str, user_id: str) -> list[AdVersion]:
+    ad = _get_ad(db, ad_id, user_id)
     versions = list(db.scalars(select(AdVersion).where(AdVersion.ad_id == ad.id)))
     return sorted(versions, key=lambda item: item.version_number, reverse=True)
 
 
-def export_ad(db: Session, ad_id: str, fmt: str) -> tuple[bytes, str, str]:
-    ad = _get_ad(db, ad_id)
+def export_ad(db: Session, ad_id: str, fmt: str, user_id: str) -> tuple[bytes, str, str]:
+    ad = _get_ad(db, ad_id, user_id)
     if ad.status != "completed" or not ad.image_rel_path:
         raise AppError("AD_NOT_READY", "This advertisement has not finished generating yet.", 409)
     fmt = (fmt or "png").lower()

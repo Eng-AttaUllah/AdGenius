@@ -80,9 +80,15 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: "Account & billing",
-    question: "Why is Sign Out disabled in the profile menu?",
+    question: "How do I manage my account or sign out?",
     answer:
-      "This build runs as one local workspace account stored on your server. There is no password, authentication or login session, so there is nothing to sign out of. The profile menu shows Sign Out as unavailable in local mode. To protect your data, keep the backend server and database private to people you trust.",
+      "Open Settings from the profile menu in the sidebar to update your name, username, profile photo, password and connected sign-in providers. You can also resend email verification and review your plan and usage there. Use Sign Out in the profile menu or Settings to end your session on this browser. If you sign in with Google, set a password by email before disconnecting Google so you don't lose access to your account.",
+  },
+  {
+    category: "Troubleshooting",
+    question: "Why didn't I receive a verification or password reset email?",
+    answer:
+      "Transactional email requires SMTP settings in the backend environment (SMTP_HOST, SMTP_FROM_EMAIL and related variables). If email delivery isn't configured, the app will report that instead of pretending a message was sent. Once SMTP is configured, check your spam folder and use Resend verification in Settings or request another password reset email.",
   },
   {
     category: "Troubleshooting",
@@ -94,7 +100,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "Troubleshooting",
     question: "How do I send feedback or get support?",
     answer:
-      "Use the Feedback link in the sidebar or the Help & Support page to open the feedback form. Feedback is saved in your local workspace database so it can be reviewed later. This build does not include live chat or a support email inbox, so the feedback form is the support channel available here.",
+      "Use the Feedback link in the sidebar or the Help & Support page to open the feedback form. Feedback is saved to your account's workspace database so it can be reviewed later. This build does not include live chat or a support email inbox, so the feedback form is the support channel available here.",
   },
 ];
 
@@ -184,7 +190,7 @@ export default function HelpPage() {
               Help &amp; Support
             </h1>
             <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
-              Quick answers about creating ads, brand kits, favorites, Trash and your local workspace.
+              Quick answers about creating ads, brand kits, favorites, Trash and your account.
             </p>
           </div>
           <Link

@@ -143,8 +143,8 @@ function FeedbackContent() {
           </p>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Feedback</h1>
           <p className="mt-2.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
-            Tell us what&apos;s working, what&apos;s missing or what didn&apos;t go as planned. Feedback is saved in
-            your local workspace database for review.
+            Tell us what&apos;s working, what&apos;s missing or what didn&apos;t go as planned. Feedback is saved to
+            your account&apos;s workspace database for review.
           </p>
         </div>
 
@@ -355,7 +355,7 @@ function FeedbackContent() {
 
                 <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs leading-relaxed text-slate-500">
-                    Saved to your local workspace database. No email is sent automatically.
+                    Saved to your account&apos;s workspace database. No email is sent automatically.
                   </p>
                   <Button
                     type="submit"

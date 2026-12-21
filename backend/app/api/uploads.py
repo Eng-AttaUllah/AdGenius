@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
 from app.database import get_db
-from app.models import Project, UploadedAsset
+from app.models import Project, UploadedAsset, User
 from app.schemas.ad import UploadResponse
 from app.services import file_storage
 from app.services.serializers import serialize_asset
@@ -24,6 +26,7 @@ def upload_images(
     kind: str = Form("other"),
     project_id: str | None = Form(default=None),
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> UploadResponse:
     if kind not in ALLOWED_KINDS:
         raise AppError("INVALID_UPLOAD_KIND", "Upload kind must be logo, product or other.", 422)
@@ -34,7 +37,9 @@ def upload_images(
 
     project = None
     if project_id:
-        project = db.get(Project, project_id)
+        project = db.scalar(
+            select(Project).where(Project.id == project_id, Project.owner_id == user.id)
+        )
         if not project or project.deleted_at is not None:
             raise NotFoundError("That project could not be found.")
 
@@ -46,6 +51,7 @@ def upload_images(
             saved_files.append(meta["rel_path"])
             asset = UploadedAsset(
                 id=meta["id"],
+                owner_id=user.id,
                 project_id=project.id if project else None,
                 kind=meta["kind"],
                 original_name=meta["original_name"],

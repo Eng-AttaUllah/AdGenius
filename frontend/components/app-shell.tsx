@@ -1,10 +1,11 @@
 "use client";
 
-import { Menu } from "lucide-react";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Loader2, Menu } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 
 import { AccountProvider } from "@/components/account/account-context";
+import { useAuth } from "@/components/auth/auth-context";
 import { Logo } from "@/components/logo";
 import { DesktopSidebar } from "@/components/sidebar/desktop-sidebar";
 import { MobileSidebar } from "@/components/sidebar/mobile-sidebar";
@@ -63,7 +64,35 @@ function AppShellLayout({ children }: { children: ReactNode }) {
   );
 }
 
+function SessionLoading({ redirecting = false }: { redirecting?: boolean }) {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-mist px-4 text-center">
+      <Logo href="/" />
+      <div className="flex items-center gap-2 text-sm text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin text-brand-600" aria-hidden="true" />
+        {redirecting ? "Redirecting to sign in…" : "Restoring your workspace…"}
+      </div>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname() || "/dashboard";
+  const { user, loading } = useAuth();
+
+  useEffect(() => {
+    if (loading || user) return;
+    const next =
+      typeof window !== "undefined"
+        ? `${pathname}${window.location.search || ""}`
+        : pathname;
+    router.replace(`/login?next=${encodeURIComponent(next)}`);
+  }, [loading, user, pathname, router]);
+
+  if (loading) return <SessionLoading />;
+  if (!user) return <SessionLoading redirecting />;
+
   return (
     <AccountProvider>
       <SidebarProvider>

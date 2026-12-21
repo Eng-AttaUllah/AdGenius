@@ -5,7 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
 from app.database import get_db
+from app.models import User
 from app.schemas.business import (
     AnalyzeUrlRequest,
     BusinessAnalysisResponse,
@@ -23,9 +25,10 @@ router = APIRouter(prefix="/business", tags=["business"])
 def analyze_url(
     payload: AnalyzeUrlRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
     _rate: None = Depends(rate_limit),
 ) -> BusinessAnalysisResponse:
-    project = business_service.analyze_website(db, payload)
+    project = business_service.analyze_website(db, payload, user.id)
     return BusinessAnalysisResponse(
         project_id=project.id,
         profile=serialize_profile(project.profile),
@@ -37,8 +40,9 @@ def analyze_url(
 def create_profile(
     payload: CreateProfileRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> BusinessAnalysisResponse:
-    project = business_service.create_manual_profile(db, payload)
+    project = business_service.create_manual_profile(db, payload, user.id)
     return BusinessAnalysisResponse(
         project_id=project.id,
         profile=serialize_profile(project.profile),
@@ -50,8 +54,9 @@ def create_profile(
 def update_profile(
     payload: UpdateProfileRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> BusinessAnalysisResponse:
-    project, warning = business_service.update_profile(db, payload)
+    project, warning = business_service.update_profile(db, payload, user.id)
     return BusinessAnalysisResponse(
         project_id=project.id,
         profile=serialize_profile(project.profile),
@@ -64,9 +69,10 @@ def update_profile(
 def regenerate_strategy(
     project_id: str,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
     _rate: None = Depends(rate_limit),
 ) -> BusinessAnalysisResponse:
-    project = business_service.regenerate_strategy(db, project_id)
+    project = business_service.regenerate_strategy(db, project_id, user.id)
     return BusinessAnalysisResponse(
         project_id=project.id,
         profile=serialize_profile(project.profile),

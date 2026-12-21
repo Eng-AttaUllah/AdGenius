@@ -103,6 +103,13 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
 
   const responseHeaders = new Headers(upstream.headers);
   for (const header of RESPONSE_HEADERS_TO_STRIP) responseHeaders.delete(header);
+  if (typeof upstream.headers.getSetCookie === "function") {
+    const cookies = upstream.headers.getSetCookie();
+    if (cookies.length > 0) {
+      responseHeaders.delete("set-cookie");
+      for (const cookie of cookies) responseHeaders.append("set-cookie", cookie);
+    }
+  }
 
   return new Response(upstream.body, {
     status: upstream.status,

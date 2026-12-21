@@ -61,9 +61,14 @@ def test_account_profile_update_and_usage(client):
     initial = client.get("/api/account")
     assert initial.status_code == 200, initial.text
     account = initial.json()
-    assert account["id"] == "local-workspace"
-    assert account["display_name"] == "Workspace Owner"
-    assert account["email"] is None
+    assert account["id"] != "local-workspace"
+    assert account["display_name"] == "Test User"
+    assert account["email"] == "test.user@example.com"
+    assert account["username"] is None
+    assert account["is_verified"] is False
+    assert account["linked_providers"] == ["email"]
+    assert account["has_password"] is True
+    assert account["google_linked"] is False
     assert account["plan"]["name"] == "Free Plan"
     assert account["plan"]["key"] == "free"
     assert account["plan"]["billing_enabled"] is False
@@ -77,28 +82,39 @@ def test_account_profile_update_and_usage(client):
 
     updated = client.patch(
         "/api/account",
-        json={"display_name": "  Ada Lovelace  ", "email": "ADA@Example.com "},
+        json={"display_name": "  Ada Lovelace  ", "username": "Ada.Lovelace"},
     )
     assert updated.status_code == 200, updated.text
     body = updated.json()
     assert body["display_name"] == "Ada Lovelace"
-    assert body["email"] == "ada@example.com"
+    assert body["username"] == "ada.lovelace"
+    assert body["email"] == "test.user@example.com"
     assert body["plan"]["name"] == "Free Plan"
     assert body["updated_at"]
 
-    # The account can keep its own email.
-    same_email = client.patch("/api/account", json={"email": "ada@example.com"})
+    # Keeping the same email is allowed; changing it needs verification.
+    same_email = client.patch(
+        "/api/account",
+        json={"email": "TEST.USER@example.com"},
+    )
     assert same_email.status_code == 200, same_email.text
-    assert same_email.json()["email"] == "ada@example.com"
+    assert same_email.json()["email"] == "test.user@example.com"
+
+    changed_email = client.patch("/api/account", json={"email": "new@example.com"})
+    assert changed_email.status_code == 409
+    assert changed_email.json()["detail"]["code"] == "EMAIL_CHANGE_REQUIRES_VERIFICATION"
+    assert client.get("/api/account").json()["email"] == "test.user@example.com"
 
     invalid_email = client.patch("/api/account", json={"email": "not-an-email"})
     assert invalid_email.status_code == 422
     empty_name = client.patch("/api/account", json={"display_name": "   "})
     assert empty_name.status_code == 422
+    invalid_username = client.patch("/api/account", json={"username": "a"})
+    assert invalid_username.status_code == 422
 
-    cleared = client.patch("/api/account", json={"email": None})
+    cleared = client.patch("/api/account", json={"username": ""})
     assert cleared.status_code == 200, cleared.text
-    assert cleared.json()["email"] is None
+    assert cleared.json()["username"] is None
     assert cleared.json()["display_name"] == "Ada Lovelace"
 
 

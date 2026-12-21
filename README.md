@@ -7,6 +7,10 @@ evidence-based business profile and marketing strategy, writes distinct ad copy,
 AI visuals, and composes polished advertisements with your logo and product images. Every
 advertisement can be customized, resized, regenerated and versioned from the browser.
 
+Every workspace is protected by account authentication: email/password with Argon2id hashing
+and database-backed sessions, optional Google OAuth 2.0/OIDC with PKCE, email verification and
+password reset. Projects, ads, brand kits, uploads and generated media are isolated per user.
+
 ![Stack](https://img.shields.io/badge/Next.js-16-black)
 ![Stack](https://img.shields.io/badge/React-19-149eca)
 ![Stack](https://img.shields.io/badge/FastAPI-Python-009688)
@@ -36,8 +40,20 @@ advertisement can be customized, resized, regenerated and versioned from the bro
   first; nothing is overwritten and any earlier version can be restored.
 - **Results gallery** — live polling while backgrounds generate, PNG/JPG downloads,
   save/bookmark toggle, regenerate, retry/delete, and a side-by-side compare modal.
+- **Account security** — registration with full name, optional username and terms acceptance;
+  Argon2id password hashing; generic sign-in errors; login throttling and auth rate limits;
+  HttpOnly/SameSite session cookies; CSRF/origin checks; single-use hashed verification and
+  password-reset tokens; configurable SMTP delivery.
+- **Google OAuth 2.0 / OIDC** — authorization code flow with signed state cookie, nonce and
+  PKCE; verified Google identities linked by `sub`; explicit account linking from Settings
+  with matching verified email; safe unlink rules for Google-only accounts.
+- **Protected workspace & per-user isolation** — `/login`, `/register`, `/forgot-password`,
+  `/reset-password`, `/verify-email` and Settings pages; protected app routes restore sessions
+  after refresh and redirect expired sessions to sign in; all projects, ads, brand kits,
+  uploads and media are scoped to the authenticated owner.
 - **Honest error handling** — missing or invalid AI configuration returns
   `AI_NOT_CONFIGURED` (HTTP 503) and clear UI guidance. No fake AI output is ever returned.
+  Missing SMTP or Google OAuth configuration is reported in the UI instead of pretending to work.
 - **Premium responsive UI** — dark navy / white / blue SaaS design with mobile navigation,
   built with Next.js App Router, TypeScript, Tailwind CSS and Lucide icons.
 
@@ -53,6 +69,7 @@ advertisement can be customized, resized, regenerated and versioned from the bro
 | Website analysis | httpx, BeautifulSoup, Playwright (optional JS rendering fallback) |
 | Image composition | Pillow + RAQM text shaping (fonts bundled with the frontend / system fonts) |
 | Storage | SQLite database, local filesystem for uploads, backgrounds, composed ads and versions |
+| Authentication | Argon2id (`argon2-cffi`), database-backed opaque sessions, Google OAuth 2.0/OIDC (`google-auth`), SMTP email |
 
 ---
 
@@ -92,6 +109,7 @@ AdGenius/
 ├── README.md
 ├── docs/
 │   ├── ARCHITECTURE.md
+│   ├── AUTHENTICATION.md
 │   └── DATABASE.md
 ├── backend/
 │   ├── alembic.ini          # Alembic configuration
@@ -100,27 +118,30 @@ AdGenius/
 │   ├── app/
 │   │   ├── agents/          # website_analyzer, business_analyzer, marketing_strategist,
 │   │   │                    # ad_copywriter, image_generator
-│   │   ├── api/             # health, projects, uploads, business, ads routes
+│   │   ├── api/             # health, auth, account, projects, uploads, business, ads, media routes
 │   │   ├── database/        # SQLAlchemy engine/session, Alembic-backed init_db
-│   │   ├── models/          # User, Project, BusinessProfile, BrandKit,
-│   │   │                    # UploadedAsset, Ad, AdVersion, GenerationHistory
+│   │   ├── models/          # User, AuthSession, AuthToken, Project, BusinessProfile,
+│   │   │                    # BrandKit, UploadedAsset, Ad, AdVersion, GenerationHistory
 │   │   ├── schemas/         # Pydantic request/response models
-│   │   ├── services/        # AI provider factory, ad service, jobs, composer,
+│   │   ├── services/        # auth, email, AI provider factory, ad service, jobs, composer,
 │   │   │                    # file storage, website fetcher, serializers
-│   │   ├── utils/           # URL safety, colors, text cleanup, rate limiting, errors
+│   │   ├── utils/           # URL safety, security validation, colors, text cleanup, rate limiting, errors
 │   │   ├── config.py        # Settings loaded from root .env / backend/.env
-│   │   └── main.py          # FastAPI app, static /media, CORS, error handlers
+│   │   └── main.py          # FastAPI app, CORS/CSRF, error handlers, auth routers
 │   ├── tests/               # pytest suite (unit + API integration with fakes)
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── database/            # Runtime SQLite database (created/migrated automatically)
 ├── frontend/
-│   ├── app/                 # Landing, dashboard, create, projects, generate, results, editor
+│   ├── app/                 # Landing, auth pages, dashboard, create, projects, generate, results,
+│   │   │                    # ads editor, settings, help, feedback, studio tools, trash, favorites
 │   │   ├── api/[[...path]]/route.ts    # Runtime proxy to backend API
 │   │   └── media/[[...path]]/route.ts  # Runtime proxy to backend media
-│   ├── components/          # App shell, UI kit, forms, cards, editor controls
+│   ├── components/          # App shell, auth provider/forms, account provider, UI kit, forms, cards, editor controls
 │   ├── lib/                 # Shared constants, utils, backend proxy helper
 │   ├── services/api.ts      # Typed fetch client + friendly error mapping
+│   ├── proxy.ts             # Next.js 16 optimistic protected-route cookie guard
 │   ├── public/fonts/        # Self-hosted fonts used for typography
-│   └── next.config.ts       # Next.js settings (proxy is in app Route Handlers)
+│   └── next.config.ts       # Next.js settings (proxy is in app Route Handlers + proxy.ts)
 └── storage/                 # Runtime data (created automatically, git-ignored contents)
     ├── uploads/
     ├── generated/
@@ -148,7 +169,16 @@ Edit `.env` and set at minimum:
 
 ```dotenv
 OPENAI_API_KEY=sk-...
+SESSION_SECRET=<a long random string>
 ```
+
+For local email/password authentication, `SESSION_SECRET` can be left blank during development
+(an ephemeral key is generated), but set a strong value for stable sessions/OAuth state across
+restarts and always in production. To enable Google sign-in and password-reset/verification
+emails, configure the Google OAuth and SMTP variables in `.env.example` as documented in
+[`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md). Google buttons stay disabled with a clear
+note until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; missing SMTP settings are
+reported instead of claiming an email was sent.
 
 The backend loads `.env` from the repository root, then `backend/.env` if present. Media
 paths resolve relative to the repository root, while relative SQLite database URLs resolve from
@@ -247,8 +277,20 @@ environment. Frontend-only values belong in the frontend process environment or
 | `OPENAI_BASE_URL` | *(empty)* | Optional OpenAI-compatible base URL (proxy/gateway). Leave blank for OpenAI. |
 | `DATABASE_URL` | `sqlite:///./database/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from `backend/` (file: `backend/database/adgenius.db`). |
 | `STORAGE_DIR` | `storage` | Root for uploads and generated media. Relative paths resolve from the repo root. |
-| `FRONTEND_URL` | `http://localhost:3000` | Allowed browser origin for CORS. |
-| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`); injected by the Vercel service binding. |
+| `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for email links, OAuth redirects, CORS/CSRF checks and post-login redirects. |
+| `BACKEND_URL` | `http://localhost:8000` | Public backend URL and runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`); on Vercel the service binding injects it. |
+| `SESSION_SECRET` | *(empty)* | HMAC key for signed OAuth state cookies. Required in production; generate a long random value. |
+| `GOOGLE_CLIENT_ID` | *(empty)* | Google Cloud OAuth 2.0 Web client ID. Leave blank to disable Google sign-in with a clear UI note. |
+| `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret (backend only; never expose to the browser). |
+| `GOOGLE_REDIRECT_URI` | `http://localhost:3000/api/auth/google/callback` | Exact authorized redirect URI registered in Google Cloud; must match the frontend callback URL. |
+| `SMTP_HOST` | *(empty)* | SMTP server host for verification/reset emails. Missing host or from address reports delivery unconfigured. |
+| `SMTP_PORT` | `587` | SMTP port (use `465` with `SMTP_USE_SSL=true` for implicit TLS). |
+| `SMTP_USERNAME` | *(empty)* | Optional SMTP username. |
+| `SMTP_PASSWORD` | *(empty)* | Optional SMTP password/app password. |
+| `SMTP_FROM_EMAIL` | *(empty)* | From address for transactional emails. |
+| `SMTP_FROM_NAME` | `AdGenius AI` | Friendly sender name. |
+| `SMTP_USE_TLS` | `true` | Use STARTTLS (ignored when `SMTP_USE_SSL=true`). |
+| `SMTP_USE_SSL` | `false` | Use implicit SSL instead of STARTTLS. |
 | `MAX_UPLOAD_MB` | `12` | Maximum size per uploaded image. |
 | `WEBSITE_TIMEOUT_SECONDS` | `12` | Timeout per website request. |
 | `WEBSITE_MAX_PAGES` | `6` | Maximum pages crawled per website analysis. |
@@ -314,7 +356,22 @@ Base URL: `http://127.0.0.1:8000`. Interactive docs are at `/docs` (Swagger UI) 
 | Method & path | Description |
 | --- | --- |
 | `GET /api/health` | Status, configured models and `ai_configured` flag (never exposes the key). |
-| `GET/POST /api/projects` | List or create draft projects. |
+| `GET /api/auth/config` | Public auth capabilities (`google_oauth_configured`, `email_delivery_configured`, password policy). |
+| `POST /api/auth/register` | Create an email/password account (full name, optional username, terms) and start a session. |
+| `POST /api/auth/login` | Sign in with email/password or remember-me; sets HttpOnly session cookie. |
+| `POST /api/auth/logout` | Revoke the current DB session and clear the session cookie. |
+| `GET /api/auth/me` | Return the authenticated user profile/security state. |
+| `GET /api/auth/google/login` | Start Google OAuth 2.0/OIDC login (state, nonce, PKCE); `intent=link` requires auth. |
+| `GET /api/auth/google/link` | Authenticated shortcut to link a Google account with matching verified email. |
+| `GET /api/auth/google/callback` | Validate state/ID token, create/sign in or link the account, then redirect. |
+| `POST /api/auth/google/unlink` | Disconnect Google; blocked if it is the only sign-in method. |
+| `POST /api/auth/forgot-password` | Issue a single-use reset token if the account exists (generic response; reports missing SMTP config). |
+| `POST /api/auth/reset-password` | Set a new password with a valid unexpired reset token; revokes all sessions. |
+| `POST /api/auth/verify-email` | Verify an email with a valid single-use token. |
+| `POST /api/auth/resend-verification` | Resend a verification link (authenticated or by email; reports missing SMTP config). |
+| `POST /api/auth/change-password` | Change password (current password required when set); Google-only users can set one. |
+| `POST/DELETE /api/auth/avatar` | Upload or remove the signed-in user's profile image. |
+| `GET /api/projects` / `POST /api/projects` | List or create draft projects (authenticated; owner-scoped). |
 | `GET/PUT/DELETE /api/projects/{id}` | Project detail or deletion (cascades profile, assets, ads, versions). |
 | `POST /api/uploads` | Multipart upload of `logo`, `product` or `other` images. |
 | `POST /api/business/analyze-url` | Analyze a public website and create a profile + strategy. |
@@ -326,12 +383,18 @@ Base URL: `http://127.0.0.1:8000`. Interactive docs are at `/docs` (Swagger UI) 
 | `GET /api/ads/{ad_id}` | Ad detail and current status. |
 | `PUT /api/ads/{ad_id}` | Apply edits/dimensions (recomposed locally, version snapshot first). |
 | `POST /api/ads/{ad_id}/regenerate` | Regenerate the AI background (snapshot first, async). |
-| `POST /api/ads/{ad_id}/save` | `{"saved": true|false}` bookmark toggle. |
+| `POST /api/ads/{ad_id}/save` | `{"saved": true\|false}` bookmark toggle. |
 | `DELETE /api/ads/{ad_id}` | Delete an ad and its files/versions. |
 | `GET /api/ads/{ad_id}/download?format=png\|jpg` | Download the composed ad at full resolution. |
 | `GET /api/ads/{ad_id}/versions` | Version history, newest first. |
 | `POST /api/ads/{ad_id}/versions/{version_id}/restore` | Restore a saved version. |
-| `GET /media/{path}` | Static uploaded/generated media. |
+| `GET/PATCH /api/account` | Authenticated account profile, plan and usage settings. |
+| `GET /api/favorites`, `GET /api/trash` | Owner-scoped favorites, trash and restore/permanent delete operations. |
+| `GET /media/{path}` | Authenticated uploaded/generated media delivery with per-owner checks (401 unauthenticated, 404 unowned). |
+
+Except for `/api/health`, `/api/auth/config` and the public auth flows/landing pages, all workspace
+and media endpoints require a valid session cookie. Ownership is always derived from the server-side
+session; frontend-provided `user_id`/`owner_id` values are ignored.
 
 Ad statuses progress through `queued` → `generating_background` → `composing` → `completed`
 (or `failed` with an error message). The frontend polls project/ad endpoints while any ad is
@@ -348,10 +411,21 @@ Backend errors use:
 `fields` may contain validation details. Notable codes:
 
 - `AI_NOT_CONFIGURED` (503) — missing or invalid server-side AI key/configuration.
-- `RATE_LIMITED` (429) — website analysis rate limit reached.
+- `RATE_LIMITED` / `LOGIN_RATE_LIMITED` (429) — website-analysis, auth or failed-login throttle reached.
+- `UNAUTHENTICATED` (401) — missing/expired/revoked session.
+- `INVALID_CREDENTIALS` (401) — generic sign-in error (never reveals whether the email exists).
+- `EMAIL_IN_USE` / `USERNAME_IN_USE` (409) — duplicate registration fields.
+- `GOOGLE_OAUTH_NOT_CONFIGURED` (503) — Google client credentials are missing.
+- `SESSION_SECRET_MISSING` (503) — production OAuth state signing secret is not configured.
+- `GOOGLE_EMAIL_UNVERIFIED`, `ACCOUNT_LINK_REQUIRED` — Google identity requirements/conflict protection.
+- `EMAIL_NOT_CONFIGURED` (503) / missing-delivery warnings — SMTP is not configured; emails are not faked.
+- `INVALID_OR_EXPIRED_TOKEN` (400) — single-use verification/reset token is invalid, used or expired.
 - `NOT_FOUND` (404), `VALIDATION_ERROR` (422), `UPLOAD_*` — invalid requests/uploads.
 - Fetch/SSRF errors for private networks, blocked robots paths, unreachable sites, etc. —
   surfaced in the UI with actionable hints.
+
+Authentication, Google OAuth, SMTP, token-hashing, CSRF and ownership details are documented in
+[`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md).
 
 ---
 
@@ -372,10 +446,15 @@ npm run typecheck
 npm run build
 ```
 
-The backend suite covers health/config reporting, database schema/CRUD/relationships/Alembic
-migrations, upload validation, URL safety/SSRF rules, website extraction, business
-analysis/strategy/copy agents with mocked AI responses, background ad jobs, Pillow composition,
-version snapshots/restores, downloads, save toggles, ad updates and error paths.
+The backend suite covers health/config reporting, auth registration/login/logout/sessions,
+Argon2id hashing, password policy, duplicate prevention, login throttling, CSRF/origin
+protection, mocked Google OAuth create/login/link/unlink and PKCE/state/nonce checks, mocked
+SMTP verification/reset token single-use/hash storage/expiry, avatar handling, ownership
+isolation across projects/ads/assets/favorites/trash/media, and Alembic auth migrations.
+Database schema/CRUD/relationships, upload validation, URL safety/SSRF rules, website extraction,
+business analysis/strategy/copy agents with mocked AI responses, background ad jobs, Pillow
+composition, version snapshots/restores, downloads, save toggles, ad updates and error paths are
+also covered. No test touches the local/production database or external network.
 
 ---
 
@@ -392,7 +471,9 @@ version snapshots/restores, downloads, save toggles, ad updates and error paths.
   `fonts-noto-core`).
 - Single-process SQLite and local storage are ideal for local use and demos. On Vercel, local
   storage defaults to ephemeral `/tmp/adgenius`; for multi-user production deployment, move to a
-  managed database, durable object storage, a background job queue and add authentication in front
-  of the API.
+  managed database, durable object storage and a background job queue.
+- Live Google OAuth and live SMTP email delivery require you to configure real Google Cloud OAuth
+  credentials and an SMTP provider. Until then, the UI disables Google buttons with a clear note
+  and the API reports missing email configuration rather than pretending emails were sent.
 - AI-generated backgrounds contain no baked-in text or logos; final text, logo and product
   composition is done deterministically with Pillow for crisp output.

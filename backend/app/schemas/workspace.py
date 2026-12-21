@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 from app.schemas.ad import AdOut, ProjectDetail, ProjectSummary
+from app.utils.security import normalize_username
 from app.utils.text import clean_text
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -84,7 +85,15 @@ class AccountUsageOut(BaseModel):
 class AccountOut(BaseModel):
     id: str
     display_name: str
+    full_name: str | None = None
+    username: str | None = None
     email: str | None = None
+    profile_image: str | None = None
+    auth_provider: str = "email"
+    is_verified: bool = False
+    google_linked: bool = False
+    has_password: bool = True
+    linked_providers: list[str] = Field(default_factory=list)
     plan: AccountPlanOut
     usage: AccountUsageOut
     created_at: datetime
@@ -92,7 +101,12 @@ class AccountOut(BaseModel):
 
 
 class AccountUpdateRequest(BaseModel):
-    display_name: str | None = Field(default=None, max_length=120)
+    display_name: str | None = Field(
+        default=None,
+        max_length=120,
+        validation_alias=AliasChoices("display_name", "full_name"),
+    )
+    username: str | None = Field(default=None, max_length=30)
     email: str | None = Field(default=None, max_length=320)
 
     @field_validator("display_name")
@@ -104,6 +118,11 @@ class AccountUpdateRequest(BaseModel):
         if not cleaned:
             raise ValueError("Display name can't be empty.")
         return cleaned
+
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, value: str | None) -> str | None:
+        return normalize_username(value)
 
     @field_validator("email")
     @classmethod

@@ -46,8 +46,7 @@ def resolve_media_path(rel_path: str) -> Path:
     return candidate
 
 
-def save_upload(upload: UploadFile, *, project_id: str | None, kind: str) -> dict:
-    """Validate and persist an uploaded image, returning metadata."""
+def _read_validated_image(upload: UploadFile) -> tuple[bytes, str, str, int, int]:
     settings = get_settings()
     max_bytes = settings.max_upload_mb * 1024 * 1024
     data = upload.file.read(max_bytes + 1)
@@ -83,6 +82,12 @@ def save_upload(upload: UploadFile, *, project_id: str | None, kind: str) -> dic
         raise AppError("UNSUPPORTED_IMAGE", "Images must be at least 32 × 32 pixels.", 422)
 
     extension, content_type = ALLOWED_FORMATS[image_format]
+    return data, extension, content_type, width, height
+
+
+def save_upload(upload: UploadFile, *, project_id: str | None, kind: str) -> dict:
+    """Validate and persist an uploaded image, returning metadata."""
+    data, extension, content_type, width, height = _read_validated_image(upload)
     asset_id = str(uuid.uuid4())
     folder = project_id or "unassigned"
     rel_path = f"uploads/{folder}/{asset_id}.{extension}"
@@ -101,6 +106,16 @@ def save_upload(upload: UploadFile, *, project_id: str | None, kind: str) -> dic
         "width": width,
         "height": height,
     }
+
+
+def save_profile_image(upload: UploadFile, *, user_id: str) -> str:
+    """Validate and save a user's avatar under their protected profile folder."""
+    data, extension, _content_type, _width, _height = _read_validated_image(upload)
+    rel_path = f"profiles/{user_id}/{uuid.uuid4()}.{extension}"
+    destination = resolve_media_path(rel_path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(data)
+    return rel_path
 
 
 def save_bytes(rel_path: str, data: bytes) -> str:

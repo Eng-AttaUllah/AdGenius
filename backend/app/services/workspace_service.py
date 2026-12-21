@@ -28,18 +28,16 @@ from app.services.serializers import (
     serialize_trashed_project,
 )
 from app.utils.errors import AppError, NotFoundError
-
-LOCAL_ACCOUNT_ID = "local-workspace"
-DEFAULT_DISPLAY_NAME = "Workspace Owner"
+from app.services.auth_service import profile_image_url
 
 _FREE_PLAN = AccountPlanOut(
     key="free",
     name="Free Plan",
     price="$0",
     cadence="forever",
-    description="The local workspace plan. Create business profiles, generate ads and manage your library.",
+    description="Create business profiles, generate ads and manage your ad library.",
     features=[
-        "Unlimited business profiles",
+        "Business profiles",
         "AI ad plans, copy and designs",
         "Image editor and version history",
         "Favorites, Trash and downloads",
@@ -48,8 +46,10 @@ _FREE_PLAN = AccountPlanOut(
 )
 
 
-def _active_project(db: Session, project_id: str) -> Project:
-    project = db.get(Project, project_id)
+def _active_project(db: Session, project_id: str, user_id: str) -> Project:
+    project = db.scalar(
+        select(Project).where(Project.id == project_id, Project.owner_id == user_id)
+    )
     if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
     return project
@@ -60,11 +60,15 @@ def _active_project(db: Session, project_id: str) -> Project:
 # ---------------------------------------------------------------------------
 
 
-def list_favorites(db: Session) -> FavoritesOut:
+def list_favorites(db: Session, user_id: str) -> FavoritesOut:
     projects = list(
         db.scalars(
             select(Project)
-            .where(Project.deleted_at.is_(None), Project.is_favorite.is_(True))
+            .where(
+                Project.owner_id == user_id,
+                Project.deleted_at.is_(None),
+                Project.is_favorite.is_(True),
+            )
             .order_by(Project.updated_at.desc())
         )
     )
@@ -72,6 +76,7 @@ def list_favorites(db: Session) -> FavoritesOut:
         select(Ad, Project)
         .join(Project, Ad.project_id == Project.id)
         .where(
+            Project.owner_id == user_id,
             Project.deleted_at.is_(None),
             Ad.deleted_at.is_(None),
             Ad.is_saved.is_(True),
@@ -94,9 +99,9 @@ def list_favorites(db: Session) -> FavoritesOut:
 
 
 def set_project_favorite(
-    db: Session, project_id: str, payload: ProjectFavoriteRequest
+    db: Session, project_id: str, payload: ProjectFavoriteRequest, user_id: str
 ) -> Project:
-    project = _active_project(db, project_id)
+    project = _active_project(db, project_id, user_id)
     project.is_favorite = payload.favorite
     db.commit()
     db.refresh(project)
@@ -108,18 +113,25 @@ def set_project_favorite(
 # ---------------------------------------------------------------------------
 
 
-def list_trash(db: Session) -> TrashOut:
+def list_trash(db: Session, user_id: str) -> TrashOut:
     projects = list(
         db.scalars(
             select(Project)
-            .where(Project.deleted_at.is_not(None))
+            .where(
+                Project.owner_id == user_id,
+                Project.deleted_at.is_not(None),
+            )
             .order_by(Project.deleted_at.desc())
         )
     )
     rows = db.execute(
         select(Ad, Project)
         .join(Project, Ad.project_id == Project.id)
-        .where(Project.deleted_at.is_(None), Ad.deleted_at.is_not(None))
+        .where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_(None),
+            Ad.deleted_at.is_not(None),
+        )
         .order_by(Ad.deleted_at.desc())
     ).all()
     trashed_ads = [
@@ -138,9 +150,19 @@ def list_trash(db: Session) -> TrashOut:
     )
 
 
-def restore_project(db: Session, project_id: str) -> Project:
-    project = db.get(Project, project_id)
-    if not project or project.deleted_at is None:
+def restore_project(db: Session, project_id: str, user_id: str) -> Project:
+    if db.get(Project, project_id) is None:
+        raise AppError(
+            "NOT_IN_TRASH",
+            "That project isn't in Trash. It may already be restored.",
+            404,
+        )
+    project = db.scalar(
+        select(Project).where(Project.id == project_id, Project.owner_id == user_id)
+    )
+    if not project:
+        raise NotFoundError("That project could not be found.")
+    if project.deleted_at is None:
         raise AppError("NOT_IN_TRASH", "That project isn't in Trash. It may already be restored.", 404)
     project.deleted_at = None
     db.flush()
@@ -150,9 +172,21 @@ def restore_project(db: Session, project_id: str) -> Project:
     return project
 
 
-def restore_ad(db: Session, ad_id: str) -> Ad:
-    ad = db.get(Ad, ad_id)
-    if not ad or ad.deleted_at is None:
+def restore_ad(db: Session, ad_id: str, user_id: str) -> Ad:
+    if db.get(Ad, ad_id) is None:
+        raise AppError(
+            "NOT_IN_TRASH",
+            "That advertisement isn't in Trash. It may already be restored.",
+            404,
+        )
+    ad = db.scalar(
+        select(Ad)
+        .join(Project, Ad.project_id == Project.id)
+        .where(Ad.id == ad_id, Project.owner_id == user_id)
+    )
+    if not ad:
+        raise NotFoundError("That advertisement could not be found.")
+    if ad.deleted_at is None:
         raise AppError("NOT_IN_TRASH", "That advertisement isn't in Trash. It may already be restored.", 404)
     if ad.project is None or ad.project.deleted_at is not None:
         raise AppError(
@@ -168,9 +202,19 @@ def restore_ad(db: Session, ad_id: str) -> Ad:
     return ad
 
 
-def permanently_delete_project(db: Session, project_id: str) -> None:
-    project = db.get(Project, project_id)
-    if not project or project.deleted_at is None:
+def permanently_delete_project(db: Session, project_id: str, user_id: str) -> None:
+    if db.get(Project, project_id) is None:
+        raise AppError(
+            "NOT_IN_TRASH",
+            "Move this project to Trash before deleting it permanently.",
+            409,
+        )
+    project = db.scalar(
+        select(Project).where(Project.id == project_id, Project.owner_id == user_id)
+    )
+    if not project:
+        raise NotFoundError("That project could not be found.")
+    if project.deleted_at is None:
         raise AppError(
             "NOT_IN_TRASH",
             "Move this project to Trash before deleting it permanently.",
@@ -184,9 +228,21 @@ def permanently_delete_project(db: Session, project_id: str) -> None:
         file_storage.delete_folder(file_storage.ad_generated_folder(ad_id))
 
 
-def permanently_delete_ad(db: Session, ad_id: str) -> None:
-    ad = db.get(Ad, ad_id)
-    if not ad or ad.deleted_at is None:
+def permanently_delete_ad(db: Session, ad_id: str, user_id: str) -> None:
+    if db.get(Ad, ad_id) is None:
+        raise AppError(
+            "NOT_IN_TRASH",
+            "Move this advertisement to Trash before deleting it permanently.",
+            409,
+        )
+    ad = db.scalar(
+        select(Ad)
+        .join(Project, Ad.project_id == Project.id)
+        .where(Ad.id == ad_id, Project.owner_id == user_id)
+    )
+    if not ad:
+        raise NotFoundError("That advertisement could not be found.")
+    if ad.deleted_at is None:
         raise AppError(
             "NOT_IN_TRASH",
             "Move this advertisement to Trash before deleting it permanently.",
@@ -201,56 +257,57 @@ def permanently_delete_ad(db: Session, ad_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Local workspace account and plan information
+# Account and usage information
 # ---------------------------------------------------------------------------
 
 
-def get_or_create_account(db: Session) -> User:
-    account = db.get(User, LOCAL_ACCOUNT_ID)
-    if account is None:
-        account = User(
-            id=LOCAL_ACCOUNT_ID,
-            display_name=DEFAULT_DISPLAY_NAME,
-            email=None,
-            plan="free",
-        )
-        db.add(account)
-        db.commit()
-        db.refresh(account)
-    return account
-
-
-def account_usage(db: Session) -> AccountUsageOut:
-    active_project_filter = (
-        Project.deleted_at.is_(None),
-    )
-    active_ad_filter = (
-        Project.deleted_at.is_(None),
-        Ad.deleted_at.is_(None),
-    )
+def account_usage(db: Session, user_id: str) -> AccountUsageOut:
     projects_count = db.scalar(
-        select(func.count(Project.id)).where(*active_project_filter)
+        select(func.count(Project.id)).where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_(None),
+        )
     ) or 0
     ads_count = db.scalar(
         select(func.count(Ad.id))
         .join(Project, Ad.project_id == Project.id)
-        .where(*active_ad_filter)
+        .where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_(None),
+            Ad.deleted_at.is_(None),
+        )
     ) or 0
     favorite_projects = db.scalar(
-        select(func.count(Project.id)).where(*active_project_filter, Project.is_favorite.is_(True))
+        select(func.count(Project.id)).where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_(None),
+            Project.is_favorite.is_(True),
+        )
     ) or 0
     saved_ads = db.scalar(
         select(func.count(Ad.id))
         .join(Project, Ad.project_id == Project.id)
-        .where(*active_ad_filter, Ad.is_saved.is_(True))
+        .where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_(None),
+            Ad.deleted_at.is_(None),
+            Ad.is_saved.is_(True),
+        )
     ) or 0
     trashed_projects = db.scalar(
-        select(func.count(Project.id)).where(Project.deleted_at.is_not(None))
+        select(func.count(Project.id)).where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_not(None),
+        )
     ) or 0
     trashed_ads = db.scalar(
         select(func.count(Ad.id))
         .join(Project, Ad.project_id == Project.id)
-        .where(Project.deleted_at.is_(None), Ad.deleted_at.is_not(None))
+        .where(
+            Project.owner_id == user_id,
+            Project.deleted_at.is_(None),
+            Ad.deleted_at.is_not(None),
+        )
     ) or 0
     return AccountUsageOut(
         projects=int(projects_count),
@@ -261,42 +318,77 @@ def account_usage(db: Session) -> AccountUsageOut:
     )
 
 
+def _linked_providers(account: User) -> list[str]:
+    providers: list[str] = []
+    if account.password_hash:
+        providers.append("email")
+    if account.google_id:
+        providers.append("google")
+    return providers
+
+
 def serialize_account(account: User, db: Session) -> AccountOut:
+    display_name = account.display_name or account.email or "Account"
     return AccountOut(
         id=account.id,
-        display_name=account.display_name or DEFAULT_DISPLAY_NAME,
+        display_name=display_name,
+        full_name=account.display_name,
+        username=account.username,
         email=account.email,
+        profile_image=profile_image_url(account.profile_image),
+        auth_provider=account.auth_provider or "email",
+        is_verified=bool(account.is_verified),
+        google_linked=bool(account.google_id),
+        has_password=bool(account.password_hash),
+        linked_providers=_linked_providers(account),
         plan=_plan_for(account),
-        usage=account_usage(db),
+        usage=account_usage(db, account.id),
         created_at=account.created_at,
         updated_at=account.updated_at or account.created_at,
     )
 
 
 def _plan_for(_account: User) -> AccountPlanOut:
-    # Every local workspace starts on Free Plan. A payment provider can later
-    # persist plan changes here without changing the API contract.
+    # Every account starts on Free Plan. A payment provider can later persist
+    # plan changes here without changing the API contract.
     return _FREE_PLAN
 
 
-def update_account(db: Session, payload: AccountUpdateRequest) -> User:
-    account = get_or_create_account(db)
+def update_account(db: Session, account: User, payload: AccountUpdateRequest) -> User:
     provided = payload.model_fields_set
     if "display_name" in provided and payload.display_name is not None:
         account.display_name = payload.display_name
-    if "email" in provided:
-        email = payload.email
-        if email:
+    if "username" in provided:
+        username = payload.username
+        if username:
             existing = db.scalar(
-                select(User).where(User.email == email, User.id != account.id)
-            )
-            if existing:
-                raise AppError(
-                    "EMAIL_IN_USE",
-                    "That email is already used by another workspace account.",
-                    409,
+                select(User.id).where(
+                    func.lower(User.username) == username,
+                    User.id != account.id,
                 )
-        account.email = email
+            )
+            if existing is not None:
+                raise AppError(
+                    "USERNAME_IN_USE",
+                    "That username is already taken. Please try another one.",
+                    409,
+                    [{"field": "username", "message": "That username is already taken."}],
+                )
+        account.username = username
+    if "email" in provided:
+        requested_email = payload.email
+        if requested_email != account.email:
+            raise AppError(
+                "EMAIL_CHANGE_REQUIRES_VERIFICATION",
+                "Changing your sign-in email requires verification, so it can't be changed here. Your current email is unchanged.",
+                409,
+                [
+                    {
+                        "field": "email",
+                        "message": "Changing email requires verification.",
+                    }
+                ],
+            )
     db.commit()
     db.refresh(account)
     return account

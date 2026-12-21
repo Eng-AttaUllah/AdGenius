@@ -55,8 +55,10 @@ def _strategy_summary(strategy: dict[str, Any], fallback: str = "") -> str:
     return truncate(message or rationale or fallback, 900)
 
 
-def _project_or_404(db: Session, project_id: str) -> Project:
-    project = db.get(Project, project_id)
+def _project_or_404(db: Session, project_id: str, user_id: str) -> Project:
+    project = db.scalar(
+        select(Project).where(Project.id == project_id, Project.owner_id == user_id)
+    )
     if not project or project.deleted_at is not None:
         raise NotFoundError("That project could not be found.")
     return project
@@ -92,12 +94,38 @@ def _new_profile_row(
     )
 
 
-def _validate_asset_ids(db: Session, asset_ids: list[str], project_id: str | None) -> list[UploadedAsset]:
+def _asset_is_owned(db: Session, asset: UploadedAsset, user_id: str) -> bool:
+    if asset.owner_id == user_id:
+        return True
+    if asset.project_id:
+        owner = db.scalar(
+            select(Project.owner_id).where(Project.id == asset.project_id)
+        )
+        if owner == user_id:
+            return True
+    if asset.brand_kit_id:
+        from app.models import BrandKit
+
+        owner = db.scalar(
+            select(BrandKit.user_id).where(BrandKit.id == asset.brand_kit_id)
+        )
+        if owner == user_id:
+            return True
+    return False
+
+
+def _validate_asset_ids(
+    db: Session, asset_ids: list[str], project_id: str | None, user_id: str
+) -> list[UploadedAsset]:
     ids = list(dict.fromkeys(asset_ids))
     if not ids:
         return []
     assets = list(db.scalars(select(UploadedAsset).where(UploadedAsset.id.in_(ids))))
-    by_id = {asset.id: asset for asset in assets}
+    by_id = {
+        asset.id: asset
+        for asset in assets
+        if _asset_is_owned(db, asset, user_id)
+    }
     missing = [asset_id for asset_id in ids if asset_id not in by_id]
     if missing:
         raise AppError(
@@ -105,7 +133,7 @@ def _validate_asset_ids(db: Session, asset_ids: list[str], project_id: str | Non
             "One or more uploaded images could not be found. Please upload them again.",
             422,
         )
-    for asset in assets:
+    for asset in by_id.values():
         if asset.project_id is not None and asset.project_id != project_id:
             raise AppError(
                 "ASSET_NOT_FOUND",
@@ -115,10 +143,12 @@ def _validate_asset_ids(db: Session, asset_ids: list[str], project_id: str | Non
     return [by_id[asset_id] for asset_id in ids]
 
 
-def create_manual_profile(db: Session, payload: CreateProfileRequest) -> Project:
+def create_manual_profile(
+    db: Session, payload: CreateProfileRequest, user_id: str
+) -> Project:
     existing: Project | None = None
     if payload.project_id:
-        existing = _project_or_404(db, payload.project_id)
+        existing = _project_or_404(db, payload.project_id, user_id)
         if existing.profile:
             raise AppError(
                 "PROFILE_EXISTS",
@@ -126,7 +156,7 @@ def create_manual_profile(db: Session, payload: CreateProfileRequest) -> Project
                 409,
             )
 
-    assets = _validate_asset_ids(db, payload.asset_ids, payload.project_id)
+    assets = _validate_asset_ids(db, payload.asset_ids, payload.project_id, user_id)
 
     agent = BusinessUnderstandingAgent()
     data = agent.from_manual(payload.model_dump())
@@ -139,7 +169,7 @@ def create_manual_profile(db: Session, payload: CreateProfileRequest) -> Project
         project.status = "profile_ready"
         project.error = None
     else:
-        project = Project(source="manual", status="profile_ready")
+        project = Project(owner_id=user_id, source="manual", status="profile_ready")
         db.add(project)
         db.flush()
 
@@ -191,6 +221,7 @@ def _save_remote_asset(
     original_name = (urlsplit(url).path.rsplit("/", 1)[-1] or f"{kind}.{extension}")[:255]
     asset = UploadedAsset(
         id=asset_id,
+        owner_id=project.owner_id,
         project_id=project.id,
         kind=kind,
         original_name=original_name,
@@ -260,10 +291,12 @@ def _attach_website_assets(
     return identity
 
 
-def analyze_website(db: Session, payload: AnalyzeUrlRequest) -> Project:
+def analyze_website(
+    db: Session, payload: AnalyzeUrlRequest, user_id: str
+) -> Project:
     existing: Project | None = None
     if payload.project_id:
-        existing = _project_or_404(db, payload.project_id)
+        existing = _project_or_404(db, payload.project_id, user_id)
         if existing.profile:
             raise AppError(
                 "PROFILE_EXISTS",
@@ -284,6 +317,7 @@ def analyze_website(db: Session, payload: AnalyzeUrlRequest) -> Project:
         project.error = None
     else:
         project = Project(
+            owner_id=user_id,
             source="url",
             website_url=content.final_url,
             status="profile_ready",
@@ -330,8 +364,10 @@ def analyze_website(db: Session, payload: AnalyzeUrlRequest) -> Project:
     return project
 
 
-def update_profile(db: Session, payload: UpdateProfileRequest) -> tuple[Project, str | None]:
-    project = _project_or_404(db, payload.project_id)
+def update_profile(
+    db: Session, payload: UpdateProfileRequest, user_id: str
+) -> tuple[Project, str | None]:
+    project = _project_or_404(db, payload.project_id, user_id)
     profile = project.profile
     if not profile:
         raise AppError(
@@ -386,8 +422,8 @@ def update_profile(db: Session, payload: UpdateProfileRequest) -> tuple[Project,
     return project, warning
 
 
-def regenerate_strategy(db: Session, project_id: str) -> Project:
-    project = _project_or_404(db, project_id)
+def regenerate_strategy(db: Session, project_id: str, user_id: str) -> Project:
+    project = _project_or_404(db, project_id, user_id)
     profile = project.profile
     if not profile:
         raise AppError("PROFILE_MISSING", "Add business information before creating a strategy.", 409)

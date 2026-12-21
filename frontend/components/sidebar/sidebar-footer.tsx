@@ -46,7 +46,7 @@ export function SidebarFooter({
 
       {!collapsed ? (
         <p className="px-1 text-center text-[10px] font-medium tracking-wide text-slate-600">
-          AdGenius AI · Local workspace
+          AdGenius AI · Secure workspace
         </p>
       ) : null}
     </div>

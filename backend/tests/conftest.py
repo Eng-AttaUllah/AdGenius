@@ -24,7 +24,11 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.ai.base import ImageProvider, TextProvider  # noqa: E402
-from app.utils.rate_limit import _limiter  # noqa: E402
+from app.utils.rate_limit import _limiter, reset_auth_limits  # noqa: E402
+
+TEST_USER_EMAIL = "test.user@example.com"
+TEST_USER_PASSWORD = "TestPassword123"
+TEST_USER_NAME = "Test User"
 
 
 class FakeTextProvider(TextProvider):
@@ -136,12 +140,29 @@ def fake_image(monkeypatch):
 
 
 @pytest.fixture()
-def client():
+def anon_client():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     _limiter.reset()
+    reset_auth_limits()
     with TestClient(app, raise_server_exceptions=False) as test_client:
         yield test_client
+
+
+@pytest.fixture()
+def client(anon_client):
+    response = anon_client.post(
+        "/api/auth/register",
+        json={
+            "full_name": TEST_USER_NAME,
+            "email": TEST_USER_EMAIL,
+            "password": TEST_USER_PASSWORD,
+            "confirm_password": TEST_USER_PASSWORD,
+            "accept_terms": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return anon_client
 
 
 @pytest.fixture()

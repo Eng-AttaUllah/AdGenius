@@ -40,9 +40,14 @@ The schema is managed by Alembic (`backend/alembic/`) and uses SQLite with SQLAl
 (`backend/database/adgenius.db`). See [`DATABASE.md`](DATABASE.md) for configuration,
 migration and inspection commands.
 
-- **User** — owner record for projects and brand kits (`users`, with auth-ready profile fields).
+- **User** — owner record for projects and brand kits (`users`), including Argon2id password hash
+  (nullable for Google-only accounts), optional username, Google `sub` ID, auth provider, email
+  verification/active flags, plan, avatar and timestamps.
+- **AuthSession** — opaque session token SHA-256 hash, remember-me flag, expiry, revocation and
+  last-seen timestamps (`auth_sessions`). **AuthToken** — single-use email verification/password
+  reset token hashes, type, expiry and consumption time (`auth_tokens`).
 - **BrandKit** — reusable brand colors, fonts, logo path and description owned by a user.
-- **Project** — one business workspace. Sources: `manual`, `url`, or `draft`. Tracks a display
+- **Project** — one business workspace owned by a user. Sources: `manual`, `url`, or `draft`. Tracks a display
   status derived from whether a profile and ads exist. Deleting a project cascades to its
   profile, assets, ads, versions, generation history and generated files.
 - **BusinessProfile** — structured, evidence-based facts: name, category, description,
@@ -50,8 +55,8 @@ migration and inspection commands.
   suggested strategy, brand identity (tagline/positioning/website/social/contact), logo path,
   and the analysis source/notes.
 - **UploadedAsset** — logo/product/other images uploaded ahead of profile creation or attached
-  to a brand kit, later attached to a project. Images are validated by content type, magic
-  bytes and dimensions; only file paths are stored in the database.
+  to a brand kit/project, owned directly or through an owned project/brand kit. Images are
+  validated by content type, magic bytes and dimensions; only file paths are stored in the database.
 - **Ad** — an advertisement variation linked to its project and business profile. Stores
   campaign request settings (`ad_type`, `platform`, dimensions, `visual_style`, objective,
   audience, language), generated copy as JSON, render settings, status/error, media paths/URLs,
@@ -147,8 +152,23 @@ size changes, solid/gradient backgrounds and regenerations never lose the origin
 - `GET /api/ads/{ad_id}/download?format=png|jpg` serves the saved full-resolution composed
   image with an attachment filename. PNG preserves crisp typography; JPG is optimized for
   smaller uploads.
-- `/media/{path}` serves uploaded and generated files from `STORAGE_DIR`. Add
-  `?v=<timestamp>` cache-busters whenever a file path is reused after recomposition.
+- `GET /media/{path}` authenticates the session cookie and verifies ownership (directly, through
+  the user's avatar, an owned uploaded asset, or an owned project/brand kit ad/version) before
+  serving uploaded and generated files from `STORAGE_DIR`. It is not a public static mount:
+  unauthenticated requests return 401 and unowned/missing files return 404. Add `?v=<timestamp>`
+  cache-busters whenever a file path is reused after recomposition.
+
+## 4.1 Authentication and ownership
+
+Authentication routes live in `backend/app/api/auth.py` and `backend/app/services/auth_service.py`;
+details and Google Cloud/SMTP setup are in [`AUTHENTICATION.md`](AUTHENTICATION.md). Browser sessions
+use an HttpOnly/SameSite-Lax opaque token cookie (`adgenius_session`) whose SHA-256 hash is stored in
+`auth_sessions`. The Next.js proxy preserves all upstream `Set-Cookie` headers. `frontend/proxy.ts`
+optimistically redirects protected pages without a cookie, while the FastAPI dependencies verify
+every request and `AuthProvider` restores session state after refresh. All project/ad/business/upload/
+account/favorite/trash/media routes derive ownership from the authenticated user and return 401/404
+for unauthenticated or unowned resources. CSRF middleware rejects untrusted Origins/Referers and
+cross-site unsafe requests.
 
 ## 5. Ad customization model
 
@@ -185,7 +205,10 @@ contrast.
 
 ## 7. Frontend structure
 
-- `components/app-shell.tsx` — desktop sidebar, mobile drawer and backend health indicator.
+- `components/app-shell.tsx` — session guard/loading redirect, desktop sidebar, mobile drawer and backend health indicator.
+- `components/auth/` — root `AuthProvider`, responsive auth shell, Google availability button, auth error mapping and safe `next` handling.
+- `frontend/proxy.ts` — Next.js 16 optimistic protected-route cookie guard (redirects unauthenticated users to `/login?next=...`; backend remains source of truth).
+- `app/login`, `app/register`, `app/forgot-password`, `app/reset-password`, `app/verify-email` — public auth pages; `app/settings` — profile/avatar/name/username, read-only verified email, password, connected providers, sign out, plan/usage.
 - `lib/constants.ts` — enum values, format presets, style/objective metadata mirrored from
   backend constants, palettes and UI options.
 - `services/api.ts` — typed API wrappers, multipart helpers, `ApiError` and `errorHint()`

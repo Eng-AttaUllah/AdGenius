@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   CreditCard,
+  Loader2,
   LogOut,
   Settings2,
   Sparkles,
@@ -11,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -22,6 +24,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { useAccount } from "@/components/account/account-context";
+import { useAuth } from "@/components/auth/auth-context";
 import { SidebarTooltip } from "@/components/sidebar/sidebar-tooltip";
 import { cn, initialsFromName } from "@/lib/utils";
 
@@ -54,14 +57,19 @@ function MenuLink({
 
 export function UserProfileMenu({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { account, loading } = useAccount();
+  const { user, logout } = useAuth();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const displayName = account?.display_name?.trim() || "Workspace Owner";
+  const displayName = account?.display_name?.trim() || user?.display_name?.trim() || "Account";
   const planName = account?.plan.name || "Free Plan";
-  const email = account?.email || "";
+  const email = account?.email || user?.email || "";
+  const avatarSrc = account?.profile_image || user?.profile_image || "";
+  const verified = account?.is_verified ?? user?.is_verified ?? false;
   const initials = initialsFromName(displayName);
 
   const closeMenu = useCallback((restoreFocus = false) => {
@@ -165,15 +173,34 @@ export function UserProfileMenu({ collapsed = false, onNavigate }: { collapsed?:
     }
   };
 
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+      closeMenu();
+      onNavigate?.();
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const avatar = (
     <span
       className={cn(
-        "relative flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 via-sky-500 to-cyan-400 font-extrabold tracking-wide text-white shadow-[0_8px_18px_-8px_rgba(56,189,248,0.8)] ring-2 ring-white/10",
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-brand-500 via-sky-500 to-cyan-400 font-extrabold tracking-wide text-white shadow-[0_8px_18px_-8px_rgba(56,189,248,0.8)] ring-2 ring-white/10",
         collapsed ? "h-9 w-9 text-[11px]" : "h-9 w-9 text-[11px]",
       )}
       aria-hidden="true"
     >
-      {initials}
+      {avatarSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatarSrc} alt="" className="h-full w-full object-cover" />
+      ) : (
+        initials
+      )}
     </span>
   );
 
@@ -251,14 +278,17 @@ export function UserProfileMenu({ collapsed = false, onNavigate }: { collapsed?:
             >
               <div className="border-b border-slate-100 px-2.5 pb-3 pt-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 via-sky-500 to-cyan-400 text-[11px] font-extrabold tracking-wide text-white">
-                    {initials}
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-brand-500 via-sky-500 to-cyan-400 text-[11px] font-extrabold tracking-wide text-white">
+                    {avatarSrc ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={avatarSrc} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      initials
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold text-slate-900">{displayName}</p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {email || "Local workspace · no email added"}
-                    </p>
+                    <p className="truncate text-[11px] text-slate-500">{email || "No email on file"}</p>
                   </div>
                 </div>
                 <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-2.5 py-1.5">
@@ -266,7 +296,14 @@ export function UserProfileMenu({ collapsed = false, onNavigate }: { collapsed?:
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     {planName}
                   </span>
-                  <span className="text-[10px] font-medium text-slate-400">Local account</span>
+                  <span
+                    className={cn(
+                      "text-[10px] font-semibold",
+                      verified ? "text-emerald-600" : "text-amber-600",
+                    )}
+                  >
+                    {verified ? "Email verified" : "Email unverified"}
+                  </span>
                 </div>
               </div>
 
@@ -304,17 +341,21 @@ export function UserProfileMenu({ collapsed = false, onNavigate }: { collapsed?:
               </div>
 
               <div className="border-t border-slate-100 pt-1.5">
-                <div
+                <button
+                  type="button"
                   role="menuitem"
-                  aria-disabled="true"
-                  aria-label="Sign Out — not available in this local workspace"
-                  title="This local workspace doesn't use sign-in, so there's no session to sign out of."
-                  className="flex cursor-not-allowed items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium text-slate-400"
+                  tabIndex={-1}
+                  disabled={signingOut}
+                  onClick={() => void handleSignOut()}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold text-slate-700 outline-none transition hover:bg-rose-50 hover:text-rose-700 focus-visible:bg-rose-50 focus-visible:text-rose-700 disabled:cursor-wait disabled:opacity-60"
                 >
-                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Sign Out</span>
-                  <span className="ml-auto text-[10px] font-medium text-slate-400">Local mode</span>
-                </div>
+                  {signingOut ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-400" aria-hidden="true" />
+                  ) : (
+                    <LogOut className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  )}
+                  <span>{signingOut ? "Signing out…" : "Sign Out"}</span>
+                </button>
               </div>
             </div>,
             document.body,

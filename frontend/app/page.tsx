@@ -75,10 +75,10 @@ export default function LandingPage() {
           </nav>
           <div className="flex items-center gap-2.5">
             <Link
-              href="/dashboard"
+              href="/login"
               className="hidden items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/5 hover:text-white sm:inline-flex"
             >
-              Dashboard
+              Sign in
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link href="/create" className={buttonClass("primary", "sm", "px-4 sm:h-10")}>

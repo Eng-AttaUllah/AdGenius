@@ -61,10 +61,40 @@ class Settings(BaseSettings):
     website_rate_limit_per_minute: int = 8
     playwright_enabled: bool = True
 
-    # Advertisement rendering limits
+    # Max variations
     min_ad_dimension: int = 320
     max_ad_dimension: int = 4096
     max_variations: int = 5
+
+    # Authentication / sessions. SESSION_SECRET is required in production; a
+    # strong ephemeral secret is generated for local development if omitted.
+    session_secret: str = ""
+    session_cookie_name: str = "adgenius_session"
+    session_cookie_secure: bool | None = None
+    session_ttl_hours: int = 12
+    remember_me_ttl_days: int = 30
+    email_verification_ttl_hours: int = 24
+    password_reset_ttl_minutes: int = 60
+    oauth_state_ttl_minutes: int = 10
+    auth_rate_limit_per_minute: int = 60
+    login_failure_limit: int = 5
+    login_failure_window_minutes: int = 15
+
+    # Google OAuth 2.0 / OpenID Connect
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""
+
+    # Transactional email (SMTP). Without a host and from address, verification
+    # and reset links are not delivered and the API reports that clearly.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_from_name: str = "AdGenius AI"
+    smtp_use_tls: bool = True
+    smtp_use_ssl: bool = False
 
     @property
     def storage_path(self) -> Path:
@@ -98,6 +128,40 @@ class Settings(BaseSettings):
     @property
     def media_root(self) -> Path:
         return self.storage_path
+
+    @property
+    def is_production(self) -> bool:
+        return (
+            self.environment.strip().lower() in {"production", "prod"}
+            or os.environ.get("VERCEL_ENV", "").strip().lower() == "production"
+        )
+
+    @property
+    def google_oauth_configured(self) -> bool:
+        return bool(self.google_client_id.strip() and self.google_client_secret.strip())
+
+    @property
+    def resolved_google_redirect_uri(self) -> str:
+        explicit = self.google_redirect_uri.strip()
+        if explicit:
+            return explicit
+        return f"{self.frontend_url.rstrip('/')}/api/auth/google/callback"
+
+    @property
+    def email_delivery_configured(self) -> bool:
+        return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
+
+    @property
+    def allowed_frontend_origins(self) -> list[str]:
+        origins: list[str] = []
+        candidates = [self.frontend_url.strip()]
+        if not self.is_production:
+            candidates.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
+        for origin in candidates:
+            cleaned = origin.rstrip("/")
+            if cleaned and cleaned not in origins:
+                origins.append(cleaned)
+        return origins
 
 
 @lru_cache
