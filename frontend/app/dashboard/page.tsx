@@ -130,10 +130,10 @@ export default function DashboardPage() {
       ? "Connected"
       : "Key needed";
   const aiSub = !health
-    ? "Server not reachable"
+    ? "API not reachable"
     : health.ai_configured
       ? `${health.text_model} · ${health.image_model}`
-      : "Add OPENAI_API_KEY to backend .env";
+      : "AI provider not configured";
 
   return (
     <AppShell>
@@ -174,9 +174,16 @@ export default function DashboardPage() {
           </Alert>
         ) : null}
       {!health && !loading && !error ? (
-        <Alert tone="error" title="Can't reach the server">
-          The dashboard loaded, but <code className="font-mono text-xs">/api/health</code> didn&apos;t respond. Start
-          the FastAPI server to analyze websites and create ads.
+        <Alert
+          tone="error"
+          title="Can't reach the server"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => load()}>
+              Try again
+            </Button>
+          }
+        >
+          The dashboard loaded, but the API health check didn&apos;t respond. Check your connection and try again.
         </Alert>
       ) : null}
       {error ? (

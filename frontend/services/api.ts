@@ -84,10 +84,31 @@ function extractError(payload: unknown, status: number): ApiError {
   if (status === 429) {
     return new ApiError("Too many requests. Please wait a moment and try again.", "RATE_LIMITED", status);
   }
+  if (status === 504) {
+    return new ApiError("The API took too long to respond. Please try again.", "TIMEOUT", status);
+  }
   if (status >= 500) {
     return new ApiError("The server hit a problem. Please try again in a moment.", "SERVER_ERROR", status);
   }
   return new ApiError("That request didn't go through.", "ERROR", status);
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name?: unknown }).name === "AbortError"
+  );
+}
+
+function isHealthStatus(value: unknown): value is HealthStatus {
+  if (!value || typeof value !== "object") return false;
+  const health = value as Partial<HealthStatus>;
+  return (
+    (health.status === "ok" || health.status === "healthy") &&
+    typeof health.ai_configured === "boolean"
+  );
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -106,15 +127,39 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       cache: "no-store",
       credentials: "same-origin",
     });
-  } catch {
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new ApiError(
+        "The API took too long to respond. Check your connection and try again.",
+        "TIMEOUT",
+        0,
+      );
+    }
     throw new ApiError(
-      "We couldn't reach the AdGenius server. Make sure the backend is running and try again.",
+      "We couldn't reach the AdGenius API. Check your connection and try again.",
       "NETWORK_ERROR",
       0,
     );
   }
 
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new ApiError(
+        "The API took too long to respond. Check your connection and try again.",
+        "TIMEOUT",
+        0,
+      );
+    }
+    throw new ApiError(
+      "We couldn't read the response from the AdGenius API. Please try again.",
+      "NETWORK_ERROR",
+      0,
+    );
+  }
+
   let data: unknown = null;
   if (text) {
     try {
@@ -207,8 +252,18 @@ export const api = {
     return `/api/auth/google/login?${params.toString()}`;
   },
 
-  health(): Promise<HealthStatus> {
-    return request<HealthStatus>("/api/health");
+  async health(timeoutMs = 8000): Promise<HealthStatus> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), Math.max(1000, timeoutMs));
+    try {
+      const data = await request<unknown>("/api/health", { signal: controller.signal });
+      if (!isHealthStatus(data)) {
+        throw new ApiError("The API returned an unexpected health response.", "INVALID_HEALTH_RESPONSE", 200);
+      }
+      return data;
+    } finally {
+      clearTimeout(timeout);
+    }
   },
 
   listProjects(): Promise<ProjectSummary[]> {
@@ -354,7 +409,9 @@ export function errorHint(code: string): string | null {
     case "AI_NOT_CONFIGURED":
       return "Add OPENAI_API_KEY to the backend .env file and restart the API server to use AI features.";
     case "NETWORK_ERROR":
-      return "Start the backend with: cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000";
+      return "We couldn't reach the AdGenius API. Check your connection and try again.";
+    case "TIMEOUT":
+      return "The API took too long to respond. Please try again.";
     case "RATE_LIMITED":
       return "Wait about a minute before trying again.";
     default:

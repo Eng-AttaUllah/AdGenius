@@ -9,6 +9,8 @@ import type { NextRequest } from "next/server";
  * falls back to the FastAPI development server.
  */
 const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000";
+const HEALTH_TIMEOUT_MS = 8_000;
+const DEFAULT_TIMEOUT_MS = 55_000;
 
 const REQUEST_HEADERS_TO_STRIP = new Set([
   "accept-encoding",
@@ -39,17 +41,24 @@ const RESPONSE_HEADERS_TO_STRIP = new Set([
 ]);
 
 function backendBaseUrl(): string {
-  const raw = process.env.BACKEND_URL?.trim() || DEFAULT_BACKEND_URL;
+  const configured = process.env.BACKEND_URL?.trim();
+  if (!configured) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("BACKEND_URL is not configured.");
+    }
+    return DEFAULT_BACKEND_URL;
+  }
+
   let parsed: URL;
   try {
-    parsed = new URL(raw);
+    parsed = new URL(configured);
   } catch {
     throw new Error("BACKEND_URL must be an absolute URL.");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("BACKEND_URL must use http or https.");
   }
-  return raw.replace(/\/+$/, "");
+  return configured.replace(/\/+$/, "");
 }
 
 export async function proxyToBackend(request: NextRequest): Promise<Response> {
@@ -73,11 +82,17 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
   const headers = new Headers(request.headers);
   for (const header of REQUEST_HEADERS_TO_STRIP) headers.delete(header);
 
+  const controller = new AbortController();
+  const timeoutMs =
+    request.nextUrl.pathname === "/api/health" ? HEALTH_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,
     headers,
     redirect: "manual",
     cache: "no-store",
+    signal: controller.signal,
   };
   if (request.method !== "GET" && request.method !== "HEAD") {
     init.body = request.body;
@@ -88,6 +103,19 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
   try {
     upstream = await fetch(target, init);
   } catch (error) {
+    if (controller.signal.aborted) {
+      console.error(`Backend request timed out: ${request.method} ${request.nextUrl.pathname}`);
+      return Response.json(
+        {
+          detail: {
+            code: "BACKEND_TIMEOUT",
+            message: "The AdGenius API took too long to respond. Please try again.",
+            fields: [],
+          },
+        },
+        { status: 504 },
+      );
+    }
     console.error(`Backend request failed: ${request.method} ${request.nextUrl.pathname}`, error);
     return Response.json(
       {
@@ -99,6 +127,8 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
       },
       { status: 502 },
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   const responseHeaders = new Headers(upstream.headers);
