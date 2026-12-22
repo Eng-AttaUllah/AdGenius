@@ -32,6 +32,7 @@ backend/storage/
 backend/database/*.db
 backend/database/*.db-*
 backend/database/*.sqlite*
+backend/database/backups/
 
 # Logs / OS / editor files
 *.log

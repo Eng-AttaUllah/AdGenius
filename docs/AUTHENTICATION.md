@@ -19,9 +19,9 @@ Never commit real secrets or expose the Google client secret/SMTP password to th
 
 | Variable | Example | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///./database/adgenius.db` | Relative SQLite paths resolve from `backend/`. |
+| `DATABASE_URL` | `sqlite:///./database/adgenius.db` | Relative SQLite paths resolve from `backend/` locally. Production uses an absolute persistent path such as `sqlite:////var/data/adgenius.db`. |
 | `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for links, redirects, CORS and CSRF checks. Production: `https://adgenius-blond.vercel.app` (no trailing slash). |
-| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL read by the Next.js proxy (`/api/*`, `/media/*`). On Vercel the service binding injects it; do not set it manually. |
+| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL read by the Next.js proxy (`/api/*`, `/media/*`). Set in Vercel Production to the external persistent backend URL; leave unset on the backend host itself. |
 | `SESSION_SECRET` | long random value | HMAC key for signed OAuth state cookies. Required when `ENVIRONMENT=production`. Generate with `python -c "import secrets; print(secrets.token_urlsafe(64))"`. |
 | `GOOGLE_CLIENT_ID` | `...apps.googleusercontent.com` | Google OAuth Web client ID. Leave blank to disable Google buttons with a setup note. |
 | `GOOGLE_CLIENT_SECRET` | `GOCSPX-...` | Backend-only Google OAuth secret. |
@@ -68,16 +68,21 @@ cookies are automatically marked `Secure` in production and on HTTPS requests.
    FRONTEND_URL=http://localhost:3000
    BACKEND_URL=http://localhost:8000
    ```
-   For production, set the Vercel Production variables:
+   For production, set these on the persistent backend host (Render/Railway/Fly/VPS), not only
+   on Vercel:
    ```dotenv
+   DATABASE_URL=sqlite:////var/data/adgenius.db
+   STORAGE_DIR=/var/data/storage
+   ENVIRONMENT=production
    GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
    GOOGLE_CLIENT_SECRET=your-client-secret
    GOOGLE_REDIRECT_URI=https://adgenius-blond.vercel.app/api/auth/google/callback
    FRONTEND_URL=https://adgenius-blond.vercel.app
    SESSION_SECRET=your-long-random-secret
    ```
-   `BACKEND_URL` is injected by the Vercel service binding in the deployed multi-service setup; do
-   not hard-code it in `vercel.json`. Redeploy after changing Vercel environment variables.
+   On the Vercel frontend project, set `BACKEND_URL=https://<your-persistent-backend-host>` and
+   `FRONTEND_URL=https://adgenius-blond.vercel.app`. Do not hard-code either URL or any secret in
+   `vercel.json`. Redeploy after changing environment variables.
 6. Restart the backend after changing environment variables, then verify:
    ```bash
    curl http://127.0.0.1:8000/api/auth/config

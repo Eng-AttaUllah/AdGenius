@@ -1,0 +1,38 @@
+# Render Blueprint for the persistent FastAPI + SQLite backend.
+# The Next.js frontend stays on Vercel and proxies /api/* to this service.
+#
+# IMPORTANT: SQLite requires one backend instance and a persistent disk.
+# Keep the disk mounted at /var/data and do not enable autoscaling.
+services:
+  - type: web
+    name: adgenius-backend
+    runtime: python
+    rootDir: backend
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    disk:
+      name: adgenius-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:////var/data/adgenius.db
+      - key: STORAGE_DIR
+        value: /var/data/storage
+      - key: ENVIRONMENT
+        value: production
+      - key: FRONTEND_URL
+        value: https://adgenius-blond.vercel.app
+      - key: GOOGLE_REDIRECT_URI
+        value: https://adgenius-blond.vercel.app/api/auth/google/callback
+      # Set these in the Render dashboard; never commit real values.
+      - key: SESSION_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

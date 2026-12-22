@@ -1,12 +1,27 @@
 # Database (SQLite + SQLAlchemy + Alembic)
 
-AdGenius AI uses SQLite for local development/testing and the current deployment, with
-SQLAlchemy 2 ORM and portable column types so the database can be replaced by PostgreSQL
-(Supabase/Neon or another provider) later.
+AdGenius AI uses SQLite for local development and production, with SQLAlchemy 2 ORM and
+portable column types so the database can be replaced by PostgreSQL (Supabase/Neon or another
+provider) later.
 
 ## Current backend choice and future migration path
 
-SQLite is intentionally retained for both local development and the current Vercel deployment.
+SQLite is intentionally retained for both local development and production. The database layer
+is kept modular so switching later does not require rewrites of routes, services or models.
+
+## Current deployment architecture
+
+- **Frontend:** Next.js on Vercel (`https://adgenius-blond.vercel.app`). It exposes the
+  same-origin `/api/*` and `/media/*` proxy and forwards requests to `BACKEND_URL`.
+- **Backend:** FastAPI runs as a single instance on a host with a persistent disk
+  (Render/Railway/Fly/VPS). The disk is mounted at `/var/data` and holds both the SQLite
+  database and uploaded/generated media.
+- **Database file in production:** `/var/data/adgenius.db`
+- **Production DATABASE_URL:** `sqlite:////var/data/adgenius.db`
+- **Production STORAGE_DIR:** `/var/data/storage`
+- **Vercel backend service:** removed from `vercel.json`. Vercel Functions use ephemeral `/tmp`
+  and must not be used for the SQLite backend.
+
 The database boundary is kept modular so switching later does not require rewrites of routes,
 services or models:
 
@@ -28,30 +43,51 @@ When PostgreSQL is needed later:
 3. Run `alembic upgrade head` against that database and validate auth/CRUD flows.
 4. Add provider-specific pooling/SSL options in `create_database_engine()` if needed.
 
-> **Current Vercel limitation:** relative SQLite paths resolve under `/tmp`, which is ephemeral
-> and per function instance. Accounts and sessions created in the current deployment may be lost
-> on cold starts or seen only by the instance that created them. This is accepted for now; a
-> managed database is required before relying on SQLite for durable production data.
+> **Vercel note:** Vercel Functions only provide ephemeral `/tmp` storage, which is wiped on
+> cold starts and new deployments and is not shared between instances. Vercel now hosts the
+> frontend only; the backend must run on a host with a persistent disk.
 
 ## Location and configuration
 
-- **Default database file:** `backend/database/adgenius.db`
-- **Default URL:** `sqlite:///./database/adgenius.db`
-- **Environment variable:** `DATABASE_URL` (see root `.env.example`)
-- Relative SQLite URLs resolve from the `backend/` directory. The parent directory is created
-  automatically; existing database files and records are never overwritten or deleted during
-  initialization.
+- **Default database file (local):** `backend/database/adgenius.db`
+- **Default URL (local):** `sqlite:///./database/adgenius.db`
+- **Production file:** `/var/data/adgenius.db`
+- **Production URL:** `sqlite:////var/data/adgenius.db`
+- **Environment variables:** `DATABASE_URL`, `DATABASE_ALLOW_CREATE`, `DATABASE_BACKUP_DIR`
+  (see root `.env.example`)
+- Relative SQLite URLs resolve from the `backend/` directory locally. The parent directory is
+  created automatically; existing database files and records are never overwritten or deleted
+  during initialization.
+- In production, SQLite requires an absolute path outside `/tmp`. Missing databases fail startup
+  unless `DATABASE_ALLOW_CREATE=true` is set temporarily for the one-time empty bootstrap.
 - Engine and session setup lives in `backend/app/database/session.py`:
   - `engine` — SQLAlchemy engine created by `create_database_engine()` with `pool_pre_ping=True`
     and SQLite `PRAGMA foreign_keys=ON` when the backend is SQLite.
   - `SessionLocal` — session factory.
   - `get_db()` — FastAPI-compatible session dependency.
-  - `init_db()` — initializes missing directories and brings the schema to Alembic head.
+  - `init_db()` — validates production storage, creates missing local/bootstrap directories, and
+    brings the schema to Alembic head without dropping data.
 - Database tables store file **paths** (`rel_path`, `image_rel_path`, `logo_path`, etc.), never
-  binary image data. Media files remain under `STORAGE_DIR` (default `storage/`).
+  binary image data. Media files remain under `STORAGE_DIR` (default `storage/` locally,
+  `/var/data/storage` in production).
 
-On Vercel, relative database paths resolve under the writable `/tmp` directory, which is
-ephemeral. Use a managed database for durable production storage.
+## Backups
+
+Before any schema change, back up the production database. `init_db()` automatically creates a
+timestamped, integrity-checked SQLite backup before applying pending migrations to an existing
+database. You can also run a backup manually:
+
+```bash
+cd backend
+source .venv/bin/activate
+python -m app.database.backup
+```
+
+Backups are written to `DATABASE_BACKUP_DIR` (default: `backups/` next to the database file).
+The backup helper uses SQLite's online backup API, preserves WAL-mode consistency, verifies
+`PRAGMA integrity_check`, and never overwrites existing database files or backups.
+
+For the persistent production disk, also take periodic disk/provider snapshots if available.
 
 ## Initialize the database
 
@@ -66,7 +102,10 @@ source .venv/bin/activate
 alembic upgrade head
 ```
 
-A fresh `backend/database/adgenius.db` file is created if it does not exist.
+A fresh `backend/database/adgenius.db` file is created locally if it does not exist. In
+production, first deployment must either restore an existing backup or explicitly set
+`DATABASE_ALLOW_CREATE=true` for one deploy to bootstrap an empty database, then remove that
+flag and redeploy.
 
 ## Migrations
 

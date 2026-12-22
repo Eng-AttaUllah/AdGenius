@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Generator
 from pathlib import Path
 
@@ -12,6 +13,20 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from app.config import BACKEND_DIR, get_settings
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
+
+
+class DatabaseSafetyError(RuntimeError):
+    """Raised when production database configuration is unsafe or unavailable."""
+
+
+def is_ephemeral_sqlite_path(path: Path) -> bool:
+    """Return True when a SQLite file is inside the volatile /tmp filesystem."""
+    try:
+        path.resolve().relative_to(Path("/tmp").resolve())
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def database_backend(database_uri: str | None = None) -> str:
@@ -65,8 +80,6 @@ def create_database_engine(database_uri: str | None = None) -> Engine:
         _configure_sqlite_engine(db_engine)
     return db_engine
 
-
-ensure_database_directory()
 
 engine = create_database_engine()
 
@@ -189,22 +202,97 @@ def _stamp_alembic_head() -> None:
     command.stamp(_alembic_config(), "head")
 
 
+def _validate_production_sqlite_database() -> None:
+    """Fail fast instead of silently creating an ephemeral production DB."""
+    if not is_sqlite_database() or not settings.is_production:
+        return
+
+    raw_url = (settings.database_url or "").strip()
+    if not raw_url.startswith("sqlite:////"):
+        raise DatabaseSafetyError(
+            "Production SQLite requires an absolute persistent DATABASE_URL "
+            "such as sqlite:////var/data/adgenius.db."
+        )
+
+    database_file = settings.database_file_path
+    if database_file is None:
+        raise DatabaseSafetyError(
+            "Production SQLite must use a file-backed DATABASE_URL, not :memory:."
+        )
+    if is_ephemeral_sqlite_path(database_file):
+        raise DatabaseSafetyError(
+            "Refusing to use ephemeral SQLite path in production: "
+            f"{database_file}. Mount a persistent disk and point DATABASE_URL at it."
+        )
+    if database_file.exists() and not database_file.is_file():
+        raise DatabaseSafetyError(
+            f"Production SQLite path is not a file: {database_file}"
+        )
+    if not database_file.exists():
+        if not settings.database_allow_create_effective:
+            raise DatabaseSafetyError(
+                "Refusing to start: production SQLite database file does not exist at "
+                f"{database_file}. Restore a backup or set DATABASE_ALLOW_CREATE=true "
+                "only for the initial empty bootstrap."
+            )
+        logger.warning(
+            "Creating a new empty production SQLite database at %s because "
+            "DATABASE_ALLOW_CREATE=true. Disable that flag after bootstrap.",
+            database_file,
+        )
+
+
+def _has_pending_sqlite_migrations() -> bool:
+    from alembic.script import ScriptDirectory
+
+    heads = set(ScriptDirectory.from_config(_alembic_config()).get_heads())
+    with engine.connect() as connection:
+        current = {
+            row[0]
+            for row in connection.execute(text("SELECT version_num FROM alembic_version"))
+        }
+    return current != heads
+
+
+def _backup_existing_sqlite_database() -> None:
+    if engine.dialect.name != "sqlite":
+        return
+    source = settings.database_file_path
+    backup_dir = settings.database_backup_path
+    if source is None or backup_dir is None or not source.exists():
+        return
+    from app.database.backup import DatabaseBackupError, backup_sqlite_database
+
+    try:
+        backup_sqlite_database(source, backup_dir)
+    except DatabaseBackupError as exc:
+        raise DatabaseSafetyError(
+            "Refusing to change the database because a verified backup could not be created: "
+            f"{exc}"
+        ) from exc
+
+
 def init_db() -> None:
-    """Create missing storage and bring the database schema to Alembic head."""
+    """Validate storage and bring the database schema to Alembic head safely."""
     # Importing registers all models with the declarative metadata.
     from app import models  # noqa: F401
 
-    ensure_database_directory()
+    _validate_production_sqlite_database()
+    if is_sqlite_database():
+        ensure_database_directory()
     settings.storage_path.mkdir(parents=True, exist_ok=True)
 
     table_names = set(inspect(engine).get_table_names())
     if "alembic_version" in table_names:
+        if engine.dialect.name == "sqlite" and _has_pending_sqlite_migrations():
+            _backup_existing_sqlite_database()
         _run_alembic_upgrade()
         return
 
     if table_names:
         # Existing pre-Alembic / test-created database: add new tables and
         # columns without deleting data, then baseline it at the current head.
+        _backup_existing_sqlite_database()
         Base.metadata.create_all(bind=engine)
         if engine.dialect.name == "sqlite":
             _apply_sqlite_additive_migrations()

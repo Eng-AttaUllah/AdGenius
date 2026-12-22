@@ -27,7 +27,8 @@ backend and frontend.
 └───────────────┬─────────────────────────────┬──────────────────────┘
                 ▼                             ▼
        SQLite (SQLAlchemy)            storage/ (media files)
-       backend/database/adgenius.db   uploads/ generated/ projects/
+       local: backend/database/       local: storage/{uploads,generated,projects}
+       prod:  /var/data/adgenius.db   prod:  /var/data/storage
                                       └─ versions/vN.png snapshots
 ```
 
@@ -37,7 +38,8 @@ are server-side in `backend/app/services/ai/`.
 ## 2. Data model
 
 The schema is managed by Alembic (`backend/alembic/`) and currently uses SQLite with SQLAlchemy 2
-(`backend/database/adgenius.db`). Database access is kept behind
+(local file `backend/database/adgenius.db`; production file `/var/data/adgenius.db` on the
+backend host's persistent disk). Database access is kept behind
 `backend/app/database/session.py` (engine factory and backend detection) so a future
 PostgreSQL/Supabase switch does not require route or service rewrites. See
 [`DATABASE.md`](DATABASE.md) for configuration, migration and inspection commands.

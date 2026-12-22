@@ -1,5 +1,6 @@
 from app.database.session import (
     Base,
+    DatabaseSafetyError,
     SessionLocal,
     create_database_engine,
     database_backend,
@@ -12,6 +13,7 @@ from app.database.session import (
 
 __all__ = [
     "Base",
+    "DatabaseSafetyError",
     "SessionLocal",
     "create_database_engine",
     "database_backend",

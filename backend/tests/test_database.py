@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Generator
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, event, inspect, select
+from sqlalchemy import create_engine, event, inspect, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import BACKEND_DIR, Settings
 from app.database import (
     Base,
+    DatabaseSafetyError,
     SessionLocal,
     create_database_engine,
     database_backend,
@@ -24,6 +26,8 @@ from app.database import (
     is_sqlite_database,
 )
 from app.database import session as db_session
+from app.database.backup import DatabaseBackupError, backup_sqlite_database
+from app.services.auth_service import hash_password, verify_password
 from app.models import (
     Ad,
     AdVersion,
@@ -240,6 +244,235 @@ def test_database_connection_and_init_preserves_data(client):
         user = session.get(User, "persist-user")
         assert user is not None
         assert user.display_name == "Persist Me"
+
+
+def test_production_rejects_ephemeral_sqlite_database(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    database_file = tmp_path / "adgenius.db"
+    prod_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url=f"sqlite:///{database_file}",
+        database_allow_create=True,
+        storage_dir=str(tmp_path / "storage"),
+    )
+    test_engine = create_database_engine(prod_settings.database_uri)
+    monkeypatch.setattr(db_session, "settings", prod_settings)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    try:
+        with pytest.raises(DatabaseSafetyError, match="ephemeral"):
+            db_session.init_db()
+        assert not database_file.exists()
+    finally:
+        test_engine.dispose()
+
+
+def test_production_requires_absolute_sqlite_url(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    prod_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url="sqlite:///./database/adgenius.db",
+        storage_dir=str(tmp_path / "storage"),
+    )
+    test_engine = create_database_engine(prod_settings.database_uri)
+    monkeypatch.setattr(db_session, "settings", prod_settings)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    try:
+        with pytest.raises(DatabaseSafetyError, match="absolute persistent"):
+            db_session.init_db()
+    finally:
+        test_engine.dispose()
+
+
+def test_production_missing_sqlite_database_does_not_auto_create(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    database_file = tmp_path / "persistent" / "adgenius.db"
+    prod_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url=f"sqlite:///{database_file}",
+        database_allow_create=False,
+        storage_dir=str(tmp_path / "storage"),
+    )
+    test_engine = create_database_engine(prod_settings.database_uri)
+    monkeypatch.setattr(db_session, "is_ephemeral_sqlite_path", lambda _path: False)
+    monkeypatch.setattr(db_session, "settings", prod_settings)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    try:
+        with pytest.raises(DatabaseSafetyError, match="does not exist"):
+            db_session.init_db()
+        assert not database_file.exists()
+        assert not database_file.parent.exists()
+    finally:
+        test_engine.dispose()
+
+
+def test_production_bootstrap_creates_then_reuses_persistent_database(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    database_file = tmp_path / "persistent" / "adgenius.db"
+    database_url = f"sqlite:///{database_file}"
+    monkeypatch.setattr(db_session, "is_ephemeral_sqlite_path", lambda _path: False)
+
+    bootstrap_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url=database_url,
+        database_allow_create=True,
+        storage_dir=str(tmp_path / "storage"),
+    )
+    first_engine = create_database_engine(bootstrap_settings.database_uri)
+    monkeypatch.setattr(db_session, "settings", bootstrap_settings)
+    monkeypatch.setattr(db_session, "engine", first_engine)
+    try:
+        db_session.init_db()
+        assert database_file.exists()
+
+        first_factory = sessionmaker(bind=first_engine, expire_on_commit=False, future=True)
+        with first_factory() as session:
+            user = User(
+                id="bootstrap-user",
+                email="bootstrap@example.com",
+                display_name="Bootstrap User",
+                password_hash=hash_password("BootstrapPass123"),
+            )
+            session.add(user)
+            session.flush()
+            session.add(
+                Project(
+                    id="bootstrap-project",
+                    owner_id=user.id,
+                    name="Bootstrap Project",
+                    status="draft",
+                )
+            )
+            session.commit()
+    finally:
+        first_engine.dispose()
+
+    # Subsequent startups must reuse the file without the explicit bootstrap flag.
+    steady_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url=database_url,
+        database_allow_create=False,
+        storage_dir=str(tmp_path / "storage"),
+    )
+    second_engine = create_database_engine(steady_settings.database_uri)
+    monkeypatch.setattr(db_session, "settings", steady_settings)
+    monkeypatch.setattr(db_session, "engine", second_engine)
+    try:
+        db_session.init_db()
+        second_factory = sessionmaker(bind=second_engine, expire_on_commit=False, future=True)
+        with second_factory() as session:
+            user = session.get(User, "bootstrap-user")
+            project = session.get(Project, "bootstrap-project")
+            assert user is not None
+            assert user.email == "bootstrap@example.com"
+            assert verify_password(user.password_hash, "BootstrapPass123")
+            assert project is not None
+            assert project.name == "Bootstrap Project"
+    finally:
+        second_engine.dispose()
+
+
+def test_sqlite_backup_is_integrity_checked_and_preserves_source(tmp_path):
+    database_file = tmp_path / "source.db"
+    source_engine = _engine_for(database_file)
+    Base.metadata.create_all(bind=source_engine)
+    try:
+        factory = sessionmaker(bind=source_engine, expire_on_commit=False, future=True)
+        with factory() as session:
+            user = User(id="backup-user", display_name="Backup User", plan="free")
+            session.add(user)
+            session.commit()
+    finally:
+        source_engine.dispose()
+
+    backup_path = backup_sqlite_database(database_file, tmp_path / "backups")
+    assert backup_path.exists()
+    backup_connection = sqlite3.connect(str(backup_path))
+    try:
+        assert backup_connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert backup_connection.execute(
+            "SELECT display_name FROM users WHERE id = 'backup-user'"
+        ).fetchone()[0] == "Backup User"
+    finally:
+        backup_connection.close()
+
+    source_connection = sqlite3.connect(str(database_file))
+    try:
+        assert source_connection.execute(
+            "SELECT display_name FROM users WHERE id = 'backup-user'"
+        ).fetchone()[0] == "Backup User"
+    finally:
+        source_connection.close()
+
+    with pytest.raises(DatabaseBackupError):
+        backup_sqlite_database(tmp_path / "missing.db", tmp_path / "backups")
+
+
+def test_init_db_backs_up_before_pending_migration(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    database_file = tmp_path / "legacy" / "adgenius.db"
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{database_file}")
+    command.upgrade(config, "7d3fcd2b6b8a")
+
+    legacy_engine = _engine_for(database_file)
+    try:
+        with legacy_engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO users (id, email, display_name, plan, is_active, created_at, updated_at) "
+                    "VALUES ('legacy-backup-user', 'legacy.backup@example.com', "
+                    "'Legacy Backup User', 'free', 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+                )
+            )
+    finally:
+        legacy_engine.dispose()
+
+    prod_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url=f"sqlite:///{database_file}",
+        database_allow_create=False,
+        storage_dir=str(tmp_path / "storage"),
+    )
+    test_engine = create_database_engine(prod_settings.database_uri)
+    monkeypatch.setattr(db_session, "is_ephemeral_sqlite_path", lambda _path: False)
+    monkeypatch.setattr(db_session, "settings", prod_settings)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    try:
+        db_session.init_db()
+        backups = list((database_file.parent / "backups").glob("*.db"))
+        assert len(backups) == 1
+        backup_connection = sqlite3.connect(str(backups[0]))
+        try:
+            assert backup_connection.execute(
+                "SELECT display_name FROM users WHERE id = 'legacy-backup-user'"
+            ).fetchone()[0] == "Legacy Backup User"
+        finally:
+            backup_connection.close()
+
+        migrated = inspect(test_engine)
+        assert "auth_sessions" in set(migrated.get_table_names())
+        with test_engine.connect() as connection:
+            version = connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).scalar_one()
+            assert version == "a1f3c9d2e4b5"
+            assert connection.execute(
+                text("SELECT display_name FROM users WHERE id = 'legacy-backup-user'")
+            ).scalar_one() == "Legacy Backup User"
+    finally:
+        test_engine.dispose()
 
 
 def test_alembic_upgrade_creates_fresh_schema(tmp_path):

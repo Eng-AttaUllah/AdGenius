@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 _REPO_ROOT = BACKEND_DIR.parent
@@ -87,6 +88,10 @@ class Settings(BaseSettings):
 
     # Empty values fall back to sensible local defaults (see properties below).
     database_url: str = ""
+    # Production SQLite must point at an existing persistent file. Set to true
+    # only for the one-time initial bootstrap of a brand-new empty database.
+    database_allow_create: bool | None = None
+    database_backup_dir: str = ""
     storage_dir: str = ""
 
     # AI provider configuration. Keys are never sent to the frontend.
@@ -166,6 +171,42 @@ class Settings(BaseSettings):
                 candidate = (base / candidate).resolve()
             return f"sqlite:///{candidate}"
         return _normalize_database_url(raw)
+
+    @property
+    def database_file_path(self) -> Path | None:
+        """Return the resolved SQLite file path, or None for non-file databases."""
+        url = make_url(self.database_uri)
+        if url.get_backend_name() != "sqlite":
+            return None
+        database = url.database
+        if not database or database == ":memory:" or database.startswith("file:"):
+            return None
+        return Path(database).expanduser().resolve()
+
+    @property
+    def database_backup_path(self) -> Path | None:
+        """Directory used for timestamped SQLite backups."""
+        database_file = self.database_file_path
+        if database_file is None:
+            return None
+        configured = self.database_backup_dir.strip()
+        if configured:
+            backup_dir = Path(configured).expanduser()
+            if not backup_dir.is_absolute():
+                backup_dir = (_writable_root() / backup_dir).resolve()
+            return backup_dir
+        return database_file.parent / "backups"
+
+    @property
+    def database_allow_create_effective(self) -> bool:
+        """Allow creating a missing SQLite file unless explicitly disabled.
+
+        Production defaults to false so a missing/mis-mounted persistent disk
+        fails the deploy instead of silently starting with a new empty database.
+        """
+        if self.database_allow_create is not None:
+            return bool(self.database_allow_create)
+        return not self.is_production
 
     @property
     def ai_configured(self) -> bool:

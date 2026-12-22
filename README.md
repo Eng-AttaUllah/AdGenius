@@ -81,20 +81,20 @@ Browser (Next.js App Router on :3000)
    ▼
 Next.js Route Handlers (app/api, app/media → BACKEND_URL at runtime)
    ▼
-FastAPI backend (:8000; private Vercel service via service binding)
+FastAPI backend (:8000; single persistent instance on Render/Railway/Fly/VPS)
    ├── Website Analyzer agent  ──►  SSRF-safe fetcher (httpx + BeautifulSoup + Playwright)
    ├── Business Understanding agent  ─┐
    ├── Marketing Strategist agent     ├─►  AI text provider (OpenAI)
    ├── Ad Copywriter agent            ┘
    ├── Image Generator agent  ──►  AI image provider (OpenAI) + Pillow composer
    ├── Ad service / version history / downloads
-   └── SQLite (backend/database/adgenius.db) + storage/{uploads,generated,projects}
+   └── SQLite on persistent disk (/var/data/adgenius.db) + media (/var/data/storage)
 ```
 
 The API key lives **only** on the backend. The frontend never receives or stores it; all
 requests go through same-origin `/api/*` and `/media/*` Route Handlers on the Next.js server,
-which call the FastAPI service using the runtime `BACKEND_URL` (injected by the service binding
-on Vercel).
+which call the FastAPI service using the runtime `BACKEND_URL` (set to the external backend URL
+in Vercel Production).
 
 More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -105,7 +105,8 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ```
 AdGenius/
 ├── .env.example             # All backend/frontend environment variables (no secrets)
-├── vercel.json              # Vercel Services config (frontend, private backend, binding)
+├── vercel.json              # Vercel frontend service config (backend hosted separately)
+├── render.yaml              # Persistent backend blueprint (Render + disk)
 ├── README.md
 ├── docs/
 │   ├── ARCHITECTURE.md
@@ -243,28 +244,48 @@ npm run build
 BACKEND_URL=http://127.0.0.1:8000 npm run start
 ```
 
-### Deploying on Vercel (multi-service)
+### Deploying the frontend on Vercel + persistent backend
 
-The root `vercel.json` deploys the repository as one Vercel project with two services:
+Vercel is used for the **Next.js frontend only**. Vercel Functions use ephemeral `/tmp`, so the
+FastAPI + SQLite backend must run on a host with a persistent disk, such as a single Render Web
+Service (see `render.yaml`), Railway volume, Fly.io volume or VPS.
 
-- **frontend** (`frontend/`, Next.js) — the only public service, receiving all traffic at `/(.*)`.
-- **backend** (`backend/`, FastAPI, entrypoint `app.main:app`) — internal/private. The frontend's
-  Route Handlers call it via a service binding that injects `BACKEND_URL` at runtime.
+The root `vercel.json` therefore defines only the `frontend` service. The frontend's Route
+Handlers proxy `/api/*` and `/media/*` to the external backend using `BACKEND_URL`.
 
-Set these in the Vercel project's **Production** environment variables:
+On the **persistent backend host** (`render.yaml` mounts the disk at `/var/data`):
 
 ```dotenv
+DATABASE_URL=sqlite:////var/data/adgenius.db
+STORAGE_DIR=/var/data/storage
+DATABASE_BACKUP_DIR=/var/data/backups
+ENVIRONMENT=production
 FRONTEND_URL=https://adgenius-blond.vercel.app
 SESSION_SECRET=<a long random value>
+GOOGLE_CLIENT_ID=<your Google OAuth web client id>
+GOOGLE_CLIENT_SECRET=<your Google OAuth web client secret>
+GOOGLE_REDIRECT_URI=https://adgenius-blond.vercel.app/api/auth/google/callback
 OPENAI_API_KEY=<server-side key, optional for API connectivity>
 ```
 
-`OPENAI_API_KEY` is only needed for AI features. The API connection status works without it.
-Leave `BACKEND_URL` unset in Vercel; the service binding provides it. Do not add a
+Run exactly **one backend instance**. Do not set `BACKEND_URL` on the backend host itself.
+
+For the first production start on an empty disk, either restore an existing SQLite backup to
+`/var/data/adgenius.db`, or set `DATABASE_ALLOW_CREATE=true` for one deploy to bootstrap a new
+empty database, verify it, then remove that flag and redeploy. After bootstrap, the backend
+refuses to start if the database file is missing instead of silently creating an empty one.
+
+On the **Vercel frontend project**, set these in **Production**:
+
+```dotenv
+BACKEND_URL=https://<your-persistent-backend-host>
+FRONTEND_URL=https://adgenius-blond.vercel.app
+```
+
+Use the backend root URL without a trailing slash or `/api` suffix. Do not add a
 `NEXT_PUBLIC_BACKEND_URL` or `NEXT_PUBLIC_API_URL`; the browser intentionally uses same-origin
-`/api/*` and `/media/*` through the Next.js proxy. Redeploy the project after changing any
-environment variable. For local multi-service testing, run `vercel dev --local` from the
-repository root.
+`/api/*` and `/media/*` through the Next.js proxy. Redeploy after changing any environment
+variable.
 
 The sidebar status is a real API check, not a page-load indicator:
 
@@ -275,15 +296,21 @@ The sidebar status is a real API check, not a page-load indicator:
   backend and network.
 
 If the browser reports `CSRF_ORIGIN_REJECTED` or a CORS failure, confirm `FRONTEND_URL` exactly
-matches the public frontend origin and redeploy. Vercel's production/deployment hostnames are
-also accepted automatically, but setting `FRONTEND_URL` is still required for email links and
-OAuth redirects.
+matches the public frontend origin and redeploy. `ENVIRONMENT=production` must be set on the
+external backend so production cookie and origin checks are enabled.
 
-> **Storage note:** Vercel Functions have ephemeral `/tmp` storage (the backend uses
-> `/tmp/adgenius` when `VERCEL` is set). Local SQLite data and uploaded/generated media are not
-> durable or shared across function instances, so use a managed database and object storage for
-> persistent production data. FastAPI `BackgroundTasks`-based ad generation may also not finish
-> reliably after a serverless response is sent; use a durable background job runner for production.
+### Persisting and backing up SQLite
+
+- Production database: `/var/data/adgenius.db` on the mounted persistent disk.
+- Production media: `/var/data/storage` on the same disk.
+- Automatic pre-migration backup: `init_db()` creates an integrity-checked backup before applying
+  pending Alembic migrations to an existing SQLite database.
+- Manual backup: `cd backend && python -m app.database.backup`
+- Restore by stopping the backend, restoring a verified backup file to `/var/data/adgenius.db`,
+  and starting the backend again. Never replace the database while the backend is running.
+
+Existing data from the old Vercel `/tmp` backend is not recoverable unless an external backup was
+made. See [`docs/DATABASE.md`](docs/DATABASE.md) for details.
 
 ---
 
@@ -299,10 +326,12 @@ environment. Frontend-only values belong in the frontend process environment or
 | `OPENAI_TEXT_MODEL` | `gpt-4o-mini` | Chat model used by the business analyst, strategist and copywriter. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-1` | Image model used to generate backgrounds. |
 | `OPENAI_BASE_URL` | *(empty)* | Optional OpenAI-compatible base URL (proxy/gateway). Leave blank for OpenAI. |
-| `DATABASE_URL` | `sqlite:///./database/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from `backend/` (file: `backend/database/adgenius.db`). |
-| `STORAGE_DIR` | `storage` | Root for uploads and generated media. Relative paths resolve from the repo root. |
+| `DATABASE_URL` | `sqlite:///./database/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from `backend/` locally. Production must use an absolute persistent path such as `sqlite:////var/data/adgenius.db`. |
+| `DATABASE_ALLOW_CREATE` | `false` in production | Temporarily allow creating a missing production SQLite database for one-time bootstrap. Remove after the database exists. |
+| `DATABASE_BACKUP_DIR` | `backups/` beside the database file | Directory for timestamped SQLite backups. On the persistent disk use e.g. `/var/data/backups`. |
+| `STORAGE_DIR` | `storage` | Root for uploads and generated media. Locally relative to the repo root; production should use the persistent disk, e.g. `/var/data/storage`. |
 | `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for email links, OAuth redirects, CORS/CSRF checks and post-login redirects. Set to `https://adgenius-blond.vercel.app` in production (no trailing slash). |
-| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`). Never exposed to the browser. On Vercel the service binding injects it; do not set it manually. |
+| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`). Never exposed to the browser. Set it in Vercel Production to the external persistent backend URL. |
 | `SESSION_SECRET` | *(empty)* | HMAC key for signed OAuth state cookies. Required in production; generate a long random value. |
 | `GOOGLE_CLIENT_ID` | *(empty)* | Google Cloud OAuth 2.0 Web client ID. Leave blank to disable Google sign-in with a clear UI note. |
 | `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret (backend only; never expose to the browser). |
@@ -493,11 +522,13 @@ also covered. No test touches the local/production database or external network.
   serif families); system fonts such as DejaVu Serif/Noto are used when available. For best
   results on minimal servers, install common fonts (e.g. `fonts-dejavu-core`,
   `fonts-noto-core`).
-- SQLite is intentionally retained for local development and the current deployment. On Vercel,
-  SQLite and local media storage default to ephemeral `/tmp`; the database layer is isolated
-  behind SQLAlchemy/Alembic (`backend/app/database/session.py`) so a future move to managed
-  PostgreSQL/Supabase, durable object storage and a background job queue does not require route
-  or service rewrites. See [`docs/DATABASE.md`](docs/DATABASE.md) for the future migration path.
+- SQLite is intentionally retained for local development and production. Vercel hosts only the
+  Next.js frontend; the FastAPI backend runs as one instance on a host with a persistent disk
+  (Render/Railway/Fly/VPS) so the database and media survive redeploys. The database layer is
+  isolated behind SQLAlchemy/Alembic (`backend/app/database/session.py`) so a future move to
+  managed PostgreSQL/Supabase, durable object storage and a background job queue does not require
+  route or service rewrites. See [`docs/DATABASE.md`](docs/DATABASE.md) for deployment, backup
+  and future migration details.
 - Live Google OAuth and live SMTP email delivery require you to configure real Google Cloud OAuth
   credentials and an SMTP provider. Until then, the UI disables Google buttons with a clear note
   and the API reports missing email configuration rather than pretending emails were sent.
