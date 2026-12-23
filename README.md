@@ -451,7 +451,11 @@ session; frontend-provided `user_id`/`owner_id` values are ignored.
 
 Ad statuses progress through `queued` → `generating_background` → `composing` → `completed`
 (or `failed` with an error message). The frontend polls project/ad endpoints while any ad is
-in progress.
+in progress. Generation attempts are stored in `GenerationHistory`. If the backend restarts
+while an ad is active, startup recovery marks it `failed` with a retryable interruption message
+and refreshes the project status; use **Try again** to create the visual from the preserved copy.
+Because jobs currently run in the API process thread pool, deployment is single-instance; use
+a shared queue before scaling the backend to multiple workers or instances.
 
 ### Error format
 
@@ -505,7 +509,8 @@ protection, mocked Google OAuth create/login/link/unlink and PKCE/state/nonce ch
 SMTP verification/reset token single-use/hash storage/expiry, avatar handling, ownership
 isolation across projects/ads/assets/favorites/trash/media, and Alembic auth migrations.
 Database schema/CRUD/relationships, upload validation, URL safety/SSRF rules, website extraction,
-business analysis/strategy/copy agents with mocked AI responses, background ad jobs, Pillow
+business analysis/strategy/copy agents with mocked AI responses, background ad jobs, generation
+history records, startup recovery of interrupted jobs, retry after failure, Pillow
 composition, version snapshots/restores, downloads, save toggles, ad updates and error paths are
 also covered. No test touches the local/production database or external network.
 

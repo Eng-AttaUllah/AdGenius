@@ -29,6 +29,7 @@ from app.api import (
 from app.config import get_settings
 from app.database import init_db
 from app.services.file_storage import ensure_storage_dirs
+from app.services.jobs import recover_interrupted_generations
 from app.utils.errors import AppError
 
 logging.basicConfig(
@@ -45,6 +46,7 @@ ensure_storage_dirs()
 async def lifespan(_app: FastAPI):
     init_db()
     ensure_storage_dirs()
+    recover_interrupted_generations()
     yield
 
 

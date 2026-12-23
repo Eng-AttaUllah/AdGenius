@@ -13,7 +13,15 @@ from sqlalchemy.orm import Session
 
 from app.agents.ad_copywriter import AdCopywriterAgent
 from app.agents.marketing_strategist import MarketingStrategistAgent
-from app.models import Ad, AdVersion, BusinessProfile, Project, UploadedAsset, utcnow
+from app.models import (
+    Ad,
+    AdVersion,
+    BusinessProfile,
+    GenerationHistory,
+    Project,
+    UploadedAsset,
+    utcnow,
+)
 from app.schemas.ad import AdGenerateRequest, AdUpdateRequest
 from app.services import file_storage
 from app.services.ad_defaults import build_default_settings
@@ -159,13 +167,28 @@ def generate_ads(
     if not ads:
         raise AIProviderError("The AI did not return any usable copy variations. Please try again.")
 
+    db.flush()
+    histories = [
+        GenerationHistory(
+            project_id=project.id,
+            advertisement_id=ad.id,
+            generation_type="ad_generation",
+            generation_status="queued",
+        )
+        for ad in ads
+    ]
+    db.add_all(histories)
     project.status = "generating"
     project.error = None
     db.commit()
     for ad in ads:
         db.refresh(ad)
 
-    background_tasks.add_task(run_ads_generation, [ad.id for ad in ads])
+    background_tasks.add_task(
+        run_ads_generation,
+        [ad.id for ad in ads],
+        [history.id for history in histories],
+    )
     return ads
 
 
@@ -364,6 +387,13 @@ def regenerate_ad(
 
     if ad.image_rel_path and ad.status == "completed":
         _snapshot_version(db, ad, "Before regeneration")
+    history = GenerationHistory(
+        project_id=ad.project_id,
+        advertisement_id=ad.id,
+        generation_type="ad_regeneration",
+        generation_status="queued",
+    )
+    db.add(history)
     ad.status = "queued"
     ad.progress = 0
     ad.status_message = "Queued for regeneration"
@@ -372,7 +402,7 @@ def regenerate_ad(
     ad.project.error = None
     db.commit()
     db.refresh(ad)
-    background_tasks.add_task(run_single_ad_generation, ad.id)
+    background_tasks.add_task(run_single_ad_generation, ad.id, history.id)
     return ad
 
 

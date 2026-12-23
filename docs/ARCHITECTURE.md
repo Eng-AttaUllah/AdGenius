@@ -121,6 +121,13 @@ Two-stage design keeps text crisp and respects real assets:
 
 Background generation executes in a background task:
 `queued` → `generating_background` → `composing` → `completed` | `failed`.
+Each attempt is durably recorded in `GenerationHistory`. On backend startup, any
+advertisement left in an active generation status by a previous process is marked
+`failed` with an interruption message, unfinished history rows are closed, and the
+affected project status is refreshed. Because the copy and settings remain stored on
+the ad, the UI's **Try again** action queues a fresh regeneration without losing them.
+This in-process thread-pool model is single-instance; a multi-instance deployment
+should replace it with a shared durable queue.
 The source background is stored separately from the composed output so editor recomposition,
 size changes, solid/gradient backgrounds and regenerations never lose the original art.
 
