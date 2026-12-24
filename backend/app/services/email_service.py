@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import re
 import smtplib
+import uuid
+from datetime import datetime, timezone
 from email.message import EmailMessage
+from pathlib import Path
 from urllib.parse import quote
 
 from app.config import get_settings
@@ -12,9 +18,12 @@ from app.utils.errors import AppError
 
 logger = logging.getLogger(__name__)
 
+OUTBOX_RETENTION = 100
+_URL_PATTERN = re.compile(r"https?://[^\s<>()]+")
+
 
 class EmailDeliveryError(Exception):
-    """Raised internally when a configured SMTP provider cannot deliver mail."""
+    """Raised internally when a configured delivery provider cannot send mail."""
 
 
 def _link(path: str, token: str) -> str:
@@ -23,8 +32,102 @@ def _link(path: str, token: str) -> str:
     return f"{base}{path}?token={quote(token, safe='')}"
 
 
+def _extract_links(body: str) -> list[str]:
+    links: list[str] = []
+    for match in _URL_PATTERN.findall(body):
+        link = match.rstrip(".,;:!?)]}")
+        if link and link not in links:
+            links.append(link)
+    return links
+
+
+def _outbox_directory() -> Path:
+    folder = get_settings().email_outbox_path
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return folder
+
+
+def _write_outbox_message(
+    *, to_email: str, sender_name: str, sender: str, subject: str, body: str
+) -> Path:
+    now = datetime.now(timezone.utc)
+    message_id = uuid.uuid4().hex
+    record = {
+        "id": message_id,
+        "created_at": now.isoformat(),
+        "to_email": to_email,
+        "from_email": f"{sender_name} <{sender}>",
+        "subject": subject,
+        "body": body,
+        "links": _extract_links(body),
+    }
+    folder = _outbox_directory()
+    destination = folder / f"{now.strftime('%Y%m%dT%H%M%S%fZ')}-{message_id}.json"
+    temporary = destination.with_suffix(".tmp")
+    try:
+        temporary.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            os.chmod(temporary, 0o600)
+        except OSError:
+            pass
+        os.replace(temporary, destination)
+    except OSError as exc:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        logger.warning("Local email outbox write failed: %s", type(exc).__name__)
+        raise EmailDeliveryError("The email could not be saved to the local outbox.") from exc
+
+    for stale in sorted(folder.glob("*.json"), key=lambda path: path.name, reverse=True)[
+        OUTBOX_RETENTION:
+    ]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+    logger.info("Local email outbox captured a message: %s", destination.name)
+    return destination
+
+
+def get_outbox_messages(*, to_email: str, limit: int = 5) -> list[dict]:
+    """Return recent local-outbox messages addressed to an email, newest first."""
+    settings = get_settings()
+    if not settings.local_email_outbox_enabled:
+        return []
+    folder = settings.email_outbox_path
+    if not folder.is_dir():
+        return []
+    normalized = to_email.strip().lower()
+    messages: list[dict] = []
+    for path in sorted(folder.glob("*.json"), key=lambda item: item.name, reverse=True):
+        if len(messages) >= max(1, min(limit, 20)):
+            break
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        if str(record.get("to_email", "")).strip().lower() != normalized:
+            continue
+        raw_links = record.get("links")
+        links = [str(link) for link in raw_links if isinstance(link, str)] if isinstance(raw_links, list) else []
+        messages.append(
+            {
+                "id": str(record.get("id") or path.stem),
+                "created_at": str(record.get("created_at") or ""),
+                "to_email": str(record.get("to_email") or ""),
+                "subject": str(record.get("subject") or ""),
+                "body": str(record.get("body") or ""),
+                "links": links,
+            }
+        )
+    return messages
+
+
 def send_email(*, to_email: str, subject: str, body: str) -> None:
-    """Send a plain-text transactional email through the configured SMTP server."""
+    """Send a plain-text transactional email via SMTP or the local dev outbox."""
     settings = get_settings()
     if not settings.email_delivery_configured:
         raise AppError(
@@ -33,10 +136,21 @@ def send_email(*, to_email: str, subject: str, body: str) -> None:
             503,
         )
 
+    sender_name = settings.smtp_from_name.strip() or settings.app_name
+    if settings.email_delivery_mode == "outbox":
+        sender = settings.smtp_from_email.strip() or "no-reply@adgenius.local"
+        _write_outbox_message(
+            to_email=to_email,
+            sender_name=sender_name,
+            sender=sender,
+            subject=subject,
+            body=body,
+        )
+        return
+
     host = settings.smtp_host.strip()
     port = int(settings.smtp_port)
     sender = settings.smtp_from_email.strip()
-    sender_name = settings.smtp_from_name.strip() or settings.app_name
 
     message = EmailMessage()
     message["From"] = f"{sender_name} <{sender}>"

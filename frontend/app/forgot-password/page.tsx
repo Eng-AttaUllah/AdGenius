@@ -5,12 +5,16 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
+import { useAuth } from "@/components/auth/auth-context";
 import { authErrorMessage } from "@/components/auth/auth-messages";
+import { LocalEmailOutbox } from "@/components/auth/local-email-outbox";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { ApiError, api } from "@/services/api";
 import type { ForgotPasswordResponse } from "@/types";
 
 export default function ForgotPasswordPage() {
+  const { config } = useAuth();
+  const localOutbox = config?.email_delivery_mode === "outbox";
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -56,25 +60,28 @@ export default function ForgotPasswordPage() {
         </Link>
       }
     >
-      <Card className="p-6 sm:p-7">
-        {result ? (
-          <div className="space-y-4">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
-              <MailCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <h2 className="font-display text-lg font-bold text-slate-900">Check your email</h2>
-            <p className="text-sm leading-relaxed text-slate-600">{result.message}</p>
-            {!result.delivery_configured ? (
-              <Alert tone="warning" title="Email delivery isn't configured">
-                {result.warning ||
-                  "This server cannot send email yet. Set the SMTP settings in the backend environment to deliver reset links."}
-              </Alert>
-            ) : null}
-            <Button variant="secondary" className="w-full" onClick={() => setResult(null)}>
-              Send to a different email
-            </Button>
-          </div>
-        ) : (
+      <div className="space-y-5">
+        <Card className="p-6 sm:p-7">
+          {result ? (
+            <div className="space-y-4">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                <MailCheck className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-lg font-bold text-slate-900">
+                {localOutbox && result.delivery_configured ? "Check your local outbox" : "Check your email"}
+              </h2>
+              <p className="text-sm leading-relaxed text-slate-600">{result.message}</p>
+              {!result.delivery_configured ? (
+                <Alert tone="warning" title="Email delivery isn't configured">
+                  {result.warning ||
+                    "This server cannot send email yet. Set the SMTP settings in the backend environment to deliver reset links."}
+                </Alert>
+              ) : null}
+              <Button variant="secondary" className="w-full" onClick={() => setResult(null)}>
+                Send to a different email
+              </Button>
+            </div>
+          ) : (
           <>
             {formError ? (
               <Alert tone="error" title="Request not sent" className="mb-5">
@@ -108,7 +115,11 @@ export default function ForgotPasswordPage() {
             </p>
           </>
         )}
-      </Card>
+        </Card>
+        {result && localOutbox && result.delivery_configured ? (
+          <LocalEmailOutbox email={email.trim()} kind="reset" />
+        ) : null}
+      </div>
     </AuthShell>
   );
 }

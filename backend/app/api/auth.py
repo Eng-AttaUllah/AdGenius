@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from datetime import timedelta
 
 from fastapi import APIRouter, Body, Depends, File, Query, Request, Response, UploadFile
@@ -12,10 +13,12 @@ from app.api.deps import get_current_auth, get_optional_auth
 from app.config import get_settings
 from app.database import get_db
 from app.models import User
-from app.services import auth_service, file_storage
+from app.services import auth_service, email_service, file_storage
 from app.schemas.auth import (
     AuthConfigOut,
     ChangePasswordRequest,
+    DevOutboxMessageOut,
+    DevOutboxResponse,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -30,7 +33,7 @@ from app.schemas.auth import (
 from app.services.auth_service import AuthContext
 from app.utils.errors import AppError
 from app.utils.rate_limit import auth_rate_limit
-from app.utils.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
+from app.utils.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, normalize_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -100,8 +103,32 @@ def _email_warning() -> str | None:
     return (
         "Email delivery is not configured on this server. Set SMTP_HOST, "
         "SMTP_FROM_EMAIL and related SMTP variables in the backend environment "
-        "to send verification and password-reset emails."
+        "to send verification and password-reset emails. For local testing only, "
+        "set EMAIL_OUTBOX_ENABLED=true to use the local file outbox."
     )
+
+
+def _is_loopback_host(host: str) -> bool:
+    normalized = host.strip().strip("[]").lower()
+    if normalized in {"localhost", "testclient"}:
+        return True
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return False
+    if getattr(address, "ipv4_mapped", None) is not None:
+        address = address.ipv4_mapped
+    return address.is_loopback
+
+
+def _is_local_outbox_request(request: Request) -> bool:
+    hosts: list[str] = []
+    if request.client and request.client.host:
+        hosts.append(request.client.host)
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        hosts.append(forwarded.split(",", 1)[0].strip())
+    return bool(hosts) and all(_is_loopback_host(host) for host in hosts)
 
 
 @router.get("/config", response_model=AuthConfigOut)
@@ -110,9 +137,33 @@ def auth_config() -> AuthConfigOut:
     return AuthConfigOut(
         google_oauth_configured=settings.google_oauth_configured,
         email_delivery_configured=settings.email_delivery_configured,
+        email_delivery_mode=settings.email_delivery_mode,
         password_min_length=PASSWORD_MIN_LENGTH,
         password_max_length=PASSWORD_MAX_LENGTH,
         session_cookie_name=settings.session_cookie_name,
+    )
+
+
+@router.get("/dev/email-outbox", response_model=DevOutboxResponse)
+def dev_email_outbox(
+    request: Request,
+    email: str = Query(min_length=3, max_length=320),
+) -> DevOutboxResponse:
+    settings = get_settings()
+    if not settings.local_email_outbox_enabled or not _is_local_outbox_request(request):
+        raise AppError("NOT_FOUND", "The requested resource could not be found.", 404)
+    try:
+        normalized = normalize_email(email)
+    except ValueError as exc:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "Enter a valid email address.",
+            422,
+            [{"field": "email", "message": "Enter a valid email address."}],
+        ) from exc
+    messages = email_service.get_outbox_messages(to_email=normalized, limit=5)
+    return DevOutboxResponse(
+        messages=[DevOutboxMessageOut(**message) for message in messages]
     )
 
 
@@ -392,7 +443,10 @@ def resend_verification(
                 delivery_configured=settings.email_delivery_configured,
             )
         if result == "sent":
-            if settings.email_delivery_configured:
+            if settings.email_delivery_mode == "outbox":
+                message = "Verification email captured in the local email outbox."
+                warning = None
+            elif settings.email_delivery_configured:
                 message = "Verification email sent. Check your inbox."
                 warning = None
             else:

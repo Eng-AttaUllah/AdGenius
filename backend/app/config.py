@@ -146,6 +146,10 @@ class Settings(BaseSettings):
     smtp_from_name: str = "AdGenius AI"
     smtp_use_tls: bool = True
     smtp_use_ssl: bool = False
+    # Local-only file outbox for testing verification/reset emails without a
+    # real SMTP server. Ignored in production.
+    email_outbox_enabled: bool = False
+    email_outbox_dir: str = ""
 
     @property
     def storage_path(self) -> Path:
@@ -235,8 +239,34 @@ class Settings(BaseSettings):
         return f"{self.frontend_url.rstrip('/')}/api/auth/google/callback"
 
     @property
-    def email_delivery_configured(self) -> bool:
+    def smtp_delivery_configured(self) -> bool:
         return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
+
+    @property
+    def local_email_outbox_enabled(self) -> bool:
+        return bool(self.email_outbox_enabled) and not self.is_production
+
+    @property
+    def email_delivery_mode(self) -> str:
+        if self.smtp_delivery_configured:
+            return "smtp"
+        if self.local_email_outbox_enabled:
+            return "outbox"
+        return "none"
+
+    @property
+    def email_delivery_configured(self) -> bool:
+        return self.email_delivery_mode != "none"
+
+    @property
+    def email_outbox_path(self) -> Path:
+        configured = self.email_outbox_dir.strip()
+        if configured:
+            path = Path(configured).expanduser()
+            if not path.is_absolute():
+                path = (_writable_root() / path).resolve()
+            return path
+        return self.storage_path / "email_outbox"
 
     @property
     def allowed_frontend_origins(self) -> list[str]:

@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Wand2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -38,6 +39,11 @@ import {
   VISUAL_STYLES,
   VISUAL_STYLE_META,
 } from "@/lib/constants";
+import {
+  clearCopyHandoff,
+  loadCopyHandoff,
+  type CopyHandoff,
+} from "@/lib/copy-handoff";
 import { cn, formatDimensions, initialsFromName, validateDimensions } from "@/lib/utils";
 import { ApiError, api, errorHint } from "@/services/api";
 import type { AdGeneratePayload, BusinessProfile, ProjectDetail } from "@/types";
@@ -98,6 +104,8 @@ export default function GeneratePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [initialized, setInitialized] = useState(false);
+  const [copyHandoff, setCopyHandoff] = useState<CopyHandoff | null>(null);
+  const [handoffReady, setHandoffReady] = useState(false);
 
   const [adType, setAdType] = useState("Promotional Poster");
   const [platform, setPlatform] = useState("Instagram");
@@ -132,22 +140,50 @@ export default function GeneratePage() {
   }, [load]);
 
   useEffect(() => {
-    if (!project?.profile || initialized) return;
+    setCopyHandoff(loadCopyHandoff(projectId));
+    setHandoffReady(true);
+    setInitialized(false);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!project?.profile || initialized || !handoffReady) return;
     const profile = project.profile;
-    setAdType(pickInitialAdType(profile));
-    setObjective(pickInitialObjective(profile));
-    setVisualStyle(pickInitialStyle(profile));
+    const context = copyHandoff?.context;
+    setAdType(
+      context?.ad_type && (AD_TYPES as readonly string[]).includes(context.ad_type)
+        ? context.ad_type
+        : pickInitialAdType(profile),
+    );
+    setObjective(
+      context?.marketing_objective &&
+        (MARKETING_OBJECTIVES as readonly string[]).includes(context.marketing_objective)
+        ? context.marketing_objective
+        : pickInitialObjective(profile),
+    );
+    setVisualStyle(
+      context?.visual_style && (VISUAL_STYLES as readonly string[]).includes(context.visual_style)
+        ? context.visual_style
+        : pickInitialStyle(profile),
+    );
     const strategyAudience = profile.strategy?.target_audience;
     const audienceList = Array.isArray(strategyAudience) && strategyAudience.length > 0
       ? strategyAudience.filter((item): item is string => typeof item === "string")
       : profile.target_audience;
-    setAudience(audienceList.join(", "));
+    setAudience(context ? context.target_audience : audienceList.join(", "));
+    setLanguage(
+      context?.language && (LANGUAGES as readonly string[]).includes(context.language)
+        ? context.language
+        : "English",
+    );
     const recommendedPlatform = project.ads[0]?.platform;
-    if (recommendedPlatform && (PLATFORMS as readonly string[]).includes(recommendedPlatform)) {
+    if (context?.platform && (PLATFORMS as readonly string[]).includes(context.platform)) {
+      setPlatform(context.platform);
+    } else if (recommendedPlatform && (PLATFORMS as readonly string[]).includes(recommendedPlatform)) {
       setPlatform(recommendedPlatform);
     }
+    setVariations(copyHandoff ? 1 : 3);
     setInitialized(true);
-  }, [project, initialized]);
+  }, [project, initialized, handoffReady, copyHandoff]);
 
   // If the project has in-progress ads, refresh briefly so the page stays truthful.
   const hasActiveAds = project?.ads.some((ad) => ["queued", "generating_background", "composing"].includes(ad.status));
@@ -182,6 +218,14 @@ export default function GeneratePage() {
     }
   };
 
+  const usingSelectedCopy = Boolean(copyHandoff);
+
+  const handleRemoveCopyHandoff = () => {
+    clearCopyHandoff(projectId);
+    setCopyHandoff(null);
+    setVariations(3);
+  };
+
   const handleGenerate = async (event: FormEvent) => {
     event.preventDefault();
     if (!project?.profile) return;
@@ -200,11 +244,13 @@ export default function GeneratePage() {
       marketing_objective: objective,
       target_audience: audience.trim(),
       language,
-      number_of_variations: variations,
+      number_of_variations: usingSelectedCopy ? 1 : variations,
+      copy_override: copyHandoff?.copy ?? null,
     };
     setSubmitting(true);
     try {
       await api.generateAds(payload);
+      clearCopyHandoff(project.id);
       router.push(`/projects/${project.id}/results`);
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err : new ApiError("We couldn't start creating your ads. Please try again.", "ERROR", 0));
@@ -301,9 +347,18 @@ export default function GeneratePage() {
             Create your ads
           </h1>
           <p className="mt-2.5 max-w-3xl text-[15px] leading-relaxed text-slate-600">
-            Pick the goal, size and visual style. We&apos;ll write {variations} different{" "}
-            {variations === 1 ? "ad option" : "ad options"}, then build each with its own generated background and
-            layout using your brand kit.
+            {usingSelectedCopy ? (
+              <>
+                Pick the size and visual style. We&apos;ll use your selected copywriter option as-is, then build the ad
+                with its own generated background and layout using your brand kit.
+              </>
+            ) : (
+              <>
+                Pick the goal, size and visual style. We&apos;ll write {variations} different{" "}
+                {variations === 1 ? "ad option" : "ad options"}, then build each with its own generated background and
+                layout using your brand kit.
+              </>
+            )}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Badge tone="blue">{profile.business_name}</Badge>
@@ -324,6 +379,77 @@ export default function GeneratePage() {
             <p>{submitError.message}</p>
             {errorHintText ? <p className="mt-1.5 text-[13px] opacity-90">{errorHintText}</p> : null}
           </Alert>
+        ) : null}
+
+        {copyHandoff ? (
+          <Card as="section" className="border-brand-200 bg-brand-50/40 p-5 sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 ring-1 ring-brand-200">
+                  <PenLine className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-600">
+                    Selected from Copywriter
+                  </p>
+                  <h2 className="font-display text-lg font-bold text-slate-900">
+                    Using your selected copy
+                  </h2>
+                  <p className="mt-0.5 text-sm leading-relaxed text-slate-600">
+                    This copy will be used as-is for one ad instead of asking AI to write a new version.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={handleRemoveCopyHandoff}
+                leftIcon={X}
+                className="shrink-0"
+              >
+                Remove selected copy
+              </Button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-brand-100 bg-white p-4 sm:p-5">
+              <p className="font-display text-lg font-extrabold leading-snug text-slate-900">
+                {copyHandoff.copy.headline}
+              </p>
+              {copyHandoff.copy.secondary_headline ? (
+                <p className="mt-1 text-sm font-medium leading-snug text-slate-700">
+                  {copyHandoff.copy.secondary_headline}
+                </p>
+              ) : null}
+              {copyHandoff.copy.description ? (
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                  {copyHandoff.copy.description}
+                </p>
+              ) : null}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white">
+                  {copyHandoff.copy.cta}
+                </span>
+                {copyHandoff.copy.tagline ? (
+                  <span className="text-xs font-medium italic text-slate-500">
+                    {copyHandoff.copy.tagline}
+                  </span>
+                ) : null}
+              </div>
+              {copyHandoff.copy.caption ? (
+                <p className="mt-3 whitespace-pre-line text-[13px] leading-relaxed text-slate-600">
+                  {copyHandoff.copy.caption}
+                </p>
+              ) : null}
+              {copyHandoff.copy.hashtags.length > 0 ? (
+                <p className="mt-2 text-xs font-medium leading-relaxed text-brand-700">
+                  {copyHandoff.copy.hashtags
+                    .map((tag) => (tag.startsWith("#") ? tag : `#${tag}`))
+                    .join(" ")}
+                </p>
+              ) : null}
+            </div>
+          </Card>
         ) : null}
 
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
@@ -435,7 +561,7 @@ export default function GeneratePage() {
                     <button
                       type="button"
                       onClick={() => setVariations((value) => Math.max(1, value - 1))}
-                      disabled={variations <= 1}
+                      disabled={usingSelectedCopy || variations <= 1}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-35"
                       aria-label="One fewer ad"
                     >
@@ -448,7 +574,7 @@ export default function GeneratePage() {
                     <button
                       type="button"
                       onClick={() => setVariations((value) => Math.min(5, value + 1))}
-                      disabled={variations >= 5}
+                      disabled={usingSelectedCopy || variations >= 5}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:opacity-35"
                       aria-label="One more ad"
                     >
@@ -458,7 +584,9 @@ export default function GeneratePage() {
                 </div>
               </div>
               <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                Pick 1 to 5 ads. Each one gets its own headline, description, call to action, caption and visual.
+                {usingSelectedCopy
+                  ? "Your selected copywriter option creates 1 ad. Remove it above to create multiple AI-written ads."
+                  : "Pick 1 to 5 ads. Each one gets its own headline, description, call to action, caption and visual."}
               </p>
             </Card>
 
@@ -689,6 +817,7 @@ export default function GeneratePage() {
                 <SummaryRow label="Visual style" value={visualStyle} />
                 <SummaryRow label="Goal" value={objective} />
                 <SummaryRow label="Language" value={language} />
+                <SummaryRow label="Copy" value={usingSelectedCopy ? "Selected copywriter option" : "AI-written for this ad"} />
                 <SummaryRow label="Ads" value={`${variations} ${variations === 1 ? "ad" : "ads"}`} />
               </dl>
 
@@ -709,8 +838,9 @@ export default function GeneratePage() {
                 {submitting ? "Creating…" : variations === 1 ? "Create Ad" : `Create ${variations} Ads`}
               </Button>
               <p className="mt-3 text-center text-xs leading-relaxed text-slate-500">
-                We write the copy first, then build each visual in the background. You&apos;ll see progress on the
-                results page.
+                {usingSelectedCopy
+                  ? "We keep your selected copy, then build the visual in the background. You'll see progress on the results page."
+                  : "We write the copy first, then build each visual in the background. You'll see progress on the results page."}
               </p>
             </Card>
 
@@ -719,7 +849,9 @@ export default function GeneratePage() {
               <ul className="mt-3.5 space-y-3 text-[13px] leading-relaxed text-slate-600">
                 <li className="flex gap-2.5">
                   <PenLine className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
-                  A different headline, description, tagline, call to action, caption and hashtags for every ad.
+                  {usingSelectedCopy
+                    ? "Your selected headline, description, tagline, call to action, caption and hashtags kept intact."
+                    : "A different headline, description, tagline, call to action, caption and hashtags for every ad."}
                 </li>
                 <li className="flex gap-2.5">
                   <ImageIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
@@ -754,11 +886,10 @@ export default function GeneratePage() {
               This usually takes 10–40 seconds for {variations} {variations === 1 ? "ad" : "ads"}.
             </p>
             <ul className="mt-6 space-y-2 text-left">
-              {[
-                "Using your business details",
-                "Writing different copy options",
-                "Starting the background images",
-              ].map((step, index) => (
+              {(usingSelectedCopy
+                ? ["Using your business details", "Keeping your selected copy", "Starting the background image"]
+                : ["Using your business details", "Writing different copy options", "Starting the background images"]
+              ).map((step, index) => (
                 <li key={step} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 text-sm text-slate-600">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-700">
                     {index + 1}

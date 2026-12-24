@@ -160,6 +160,7 @@ export type AdGeneratePayload = {
   target_audience: string;
   language: string;
   number_of_variations: number;
+  copy_override?: AdCopy | null;
 };
 
 export type CreateProfilePayload = {
@@ -285,6 +286,7 @@ export type AuthUser = {
 export type AuthConfig = {
   google_oauth_configured: boolean;
   email_delivery_configured: boolean;
+  email_delivery_mode: "smtp" | "outbox" | "none" | string;
   password_min_length: number;
   password_max_length: number;
   session_cookie_name: string;
@@ -312,6 +314,19 @@ export type ForgotPasswordResponse = {
 };
 
 export type ResendVerificationResponse = ForgotPasswordResponse;
+
+export type DevOutboxMessage = {
+  id: string;
+  created_at: string;
+  to_email: string;
+  subject: string;
+  body: string;
+  links: string[];
+};
+
+export type DevOutboxResponse = {
+  messages: DevOutboxMessage[];
+};
 
 export type ChangePasswordPayload = {
   current_password?: string;

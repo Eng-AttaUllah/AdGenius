@@ -31,6 +31,8 @@ and password reset. Projects, ads, brand kits, uploads and generated media are i
   renders typography, overlays, CTA, logo and product cut-outs at exact output resolution.
 - **Flexible campaigns** — 7 ad types, multiple platforms, 7 visual styles, marketing
   objectives, audience, language and 1–5 copy variations per run.
+- **Copywriter handoff** — select any AI Ad Copywriter option and carry it into Create Ads
+  verbatim for one ad, keeping its headline, description, tagline, CTA, caption and hashtags.
 - **Ready-made and custom sizes** — 5 presets plus custom PNG/JPG dimensions
   (320–4096 px per side, max 25,000,000 pixels).
 - **Full ad editor** — edit headline/body/CTA, background modes (AI image, solid,
@@ -43,7 +45,7 @@ and password reset. Projects, ads, brand kits, uploads and generated media are i
 - **Account security** — registration with full name, optional username and terms acceptance;
   Argon2id password hashing; generic sign-in errors; login throttling and auth rate limits;
   HttpOnly/SameSite session cookies; CSRF/origin checks; single-use hashed verification and
-  password-reset tokens; configurable SMTP delivery.
+  password-reset tokens; configurable SMTP delivery and an opt-in local development email outbox.
 - **Google OAuth 2.0 / OIDC** — authorization code flow with signed state cookie, nonce and
   PKCE; verified Google identities linked by `sub`; explicit account linking from Settings
   with matching verified email; safe unlink rules for Google-only accounts.
@@ -179,7 +181,10 @@ restarts and always in production. To enable Google sign-in and password-reset/v
 emails, configure the Google OAuth and SMTP variables in `.env.example` as documented in
 [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md). Google buttons stay disabled with a clear
 note until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; missing SMTP settings are
-reported instead of claiming an email was sent.
+reported instead of claiming an email was sent. To test verification and password-reset emails
+locally without SMTP, set `EMAIL_OUTBOX_ENABLED=true`: messages are saved under
+`STORAGE_DIR/email_outbox` and displayed in a development-only local mailbox panel on the
+verify-email and forgot-password pages. The outbox is ignored when `ENVIRONMENT=production`.
 
 The backend loads `.env` from the repository root, then `backend/.env` if present. Media
 paths resolve relative to the repository root, while relative SQLite database URLs resolve from
@@ -344,6 +349,8 @@ environment. Frontend-only values belong in the frontend process environment or
 | `SMTP_FROM_NAME` | `AdGenius AI` | Friendly sender name. |
 | `SMTP_USE_TLS` | `true` | Use STARTTLS (ignored when `SMTP_USE_SSL=true`). |
 | `SMTP_USE_SSL` | `false` | Use implicit SSL instead of STARTTLS. |
+| `EMAIL_OUTBOX_ENABLED` | `false` | Local development only: capture verification/reset emails in a file outbox when SMTP is not configured. Ignored in production. |
+| `EMAIL_OUTBOX_DIR` | `$STORAGE_DIR/email_outbox` | Optional local outbox directory override (relative paths resolve from the repo root). |
 | `MAX_UPLOAD_MB` | `12` | Maximum size per uploaded image. |
 | `WEBSITE_TIMEOUT_SECONDS` | `12` | Timeout per website request. |
 | `WEBSITE_MAX_PAGES` | `6` | Maximum pages crawled per website analysis. |
@@ -409,7 +416,8 @@ Base URL: `http://127.0.0.1:8000`. Interactive docs are at `/docs` (Swagger UI) 
 | Method & path | Description |
 | --- | --- |
 | `GET /api/health` | Status, configured models and `ai_configured` flag (never exposes the key). |
-| `GET /api/auth/config` | Public auth capabilities (`google_oauth_configured`, `email_delivery_configured`, password policy). |
+| `GET /api/auth/config` | Public auth capabilities (`google_oauth_configured`, `email_delivery_configured`, `email_delivery_mode`, password policy). |
+| `GET /api/auth/dev/email-outbox?email=...` | Development-only (loopback + non-production + outbox enabled) local mailbox preview for testing verification/reset links; returns 404 otherwise. |
 | `POST /api/auth/register` | Create an email/password account (full name, optional username, terms) and start a session. |
 | `POST /api/auth/login` | Sign in with email or username + password (optional remember-me); sets HttpOnly session cookie. |
 | `POST /api/auth/logout` | Revoke the current DB session and clear the session cookie. |
@@ -432,7 +440,7 @@ Base URL: `http://127.0.0.1:8000`. Interactive docs are at `/docs` (Swagger UI) 
 | `PUT /api/business/update-profile` | Update profile fields and optionally refresh strategy. |
 | `POST /api/business/{project_id}/strategy` | Generate/refresh the marketing strategy for a project. |
 | `POST /api/ads/generate-copy` | Preview copy variations without generating images. |
-| `POST /api/ads/generate` | Queue 1–5 ads (copy sync, images async, HTTP 202). |
+| `POST /api/ads/generate` | Queue 1–5 ads (copy sync, images async, HTTP 202). Accepts `copy_override` with selected Copywriter text for a single ad. |
 | `GET /api/ads/{ad_id}` | Ad detail and current status. |
 | `PUT /api/ads/{ad_id}` | Apply edits/dimensions (recomposed locally, version snapshot first). |
 | `POST /api/ads/{ad_id}/regenerate` | Regenerate the AI background (snapshot first, async). |

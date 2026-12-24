@@ -3,7 +3,7 @@
 import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
 import { useAuth } from "@/components/auth/auth-context";
@@ -43,11 +43,12 @@ function RegisterForm() {
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const registrationInFlight = useRef(false);
 
   const loginHref = next !== "/dashboard" ? `/login?next=${encodeURIComponent(next)}` : "/login";
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && user && !registrationInFlight.current) {
       router.replace(next);
     }
   }, [loading, user, next, router]);
@@ -77,6 +78,7 @@ function RegisterForm() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
+    registrationInFlight.current = true;
     try {
       await register({
         full_name: trimmedName,
@@ -91,6 +93,7 @@ function RegisterForm() {
       router.replace(`/verify-email?${verifyParams.toString()}`);
       router.refresh();
     } catch (err) {
+      registrationInFlight.current = false;
       if (err instanceof ApiError) {
         setFormError(authErrorMessage(err.code) || err.message);
       } else {

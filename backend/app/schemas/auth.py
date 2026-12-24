@@ -181,9 +181,23 @@ class UserOut(BaseModel):
 class AuthConfigOut(BaseModel):
     google_oauth_configured: bool
     email_delivery_configured: bool
+    email_delivery_mode: str = "none"
     password_min_length: int = PASSWORD_MIN_LENGTH
     password_max_length: int = PASSWORD_MAX_LENGTH
     session_cookie_name: str
+
+
+class DevOutboxMessageOut(BaseModel):
+    id: str
+    created_at: datetime
+    to_email: str
+    subject: str
+    body: str
+    links: list[str] = Field(default_factory=list)
+
+
+class DevOutboxResponse(BaseModel):
+    messages: list[DevOutboxMessageOut] = Field(default_factory=list)
 
 
 class MessageResponse(BaseModel):

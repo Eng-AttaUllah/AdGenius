@@ -37,6 +37,44 @@ class AdCopy(BaseModel):
     hashtags: list[str] = Field(default_factory=list)
 
 
+class AdCopyOverride(BaseModel):
+    """Selected copywriter copy supplied to the Create Ads flow."""
+
+    headline: str = Field(min_length=1, max_length=120)
+    secondary_headline: str = Field(default="", max_length=160)
+    description: str = Field(default="", max_length=400)
+    tagline: str = Field(default="", max_length=120)
+    cta: str = Field(min_length=1, max_length=60)
+    caption: str = Field(default="", max_length=400)
+    hashtags: list[str] = Field(default_factory=list, max_length=10)
+
+    @field_validator("headline", "secondary_headline", "description", "tagline", "cta", "caption")
+    @classmethod
+    def clean_copy_text(cls, value: str) -> str:
+        return clean_text(value)
+
+    @field_validator("hashtags")
+    @classmethod
+    def clean_hashtags(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for raw_tag in value:
+            tag = clean_text(raw_tag).replace(" ", "")
+            if not tag:
+                continue
+            tag = f"#{tag.lstrip('#')}"[:50]
+            if tag != "#" and tag not in cleaned:
+                cleaned.append(tag)
+            if len(cleaned) >= 10:
+                break
+        return cleaned
+
+    @model_validator(mode="after")
+    def require_headline_and_cta(self) -> "AdCopyOverride":
+        if not self.headline or not self.cta:
+            raise ValueError("Selected copy must include a headline and call to action.")
+        return self
+
+
 class AdOut(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -113,6 +151,7 @@ class AdGenerateRequest(BaseModel):
     target_audience: str = ""
     language: str = "English"
     number_of_variations: int = Field(default=3, ge=1, le=5)
+    copy_override: AdCopyOverride | None = None
 
     @field_validator("ad_type")
     @classmethod
@@ -146,6 +185,8 @@ class AdGenerateRequest(BaseModel):
     def validate_area(self) -> "AdGenerateRequest":
         if self.width * self.height > 25_000_000:
             raise ValueError("That image size is too large. Please choose a smaller format.")
+        if self.copy_override is not None and self.number_of_variations != 1:
+            raise ValueError("Selected copy can only be used for one ad. Choose 1 ad or remove the selected copy.")
         return self
 
     @field_validator("target_audience", "language")

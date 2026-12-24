@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -535,6 +536,102 @@ def test_email_verification_hashed_single_use_resend_and_missing_smtp(anon_clien
         # Register + resend each invalidated the prior token; only the latest is open.
         assert sum(1 for token in tokens if token.consumed_at is None) == 1
         assert all(len(token.token_hash) == 64 for token in tokens)
+
+
+def test_local_email_outbox_verification_reset_and_dev_mailbox(
+    anon_client, monkeypatch, tmp_path
+):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "smtp_host", "")
+    monkeypatch.setattr(settings, "smtp_from_email", "")
+    monkeypatch.setattr(settings, "email_outbox_enabled", True)
+    monkeypatch.setattr(settings, "email_outbox_dir", str(tmp_path / "outbox"))
+
+    created = _register(anon_client)
+    assert created.status_code == 201, created.text
+    config = anon_client.get("/api/auth/config").json()
+    assert config["email_delivery_configured"] is True
+    assert config["email_delivery_mode"] == "outbox"
+
+    outbox = anon_client.get("/api/auth/dev/email-outbox", params={"email": EMAIL})
+    assert outbox.status_code == 200, outbox.text
+    messages = outbox.json()["messages"]
+    assert len(messages) == 1
+    verification = messages[0]
+    assert verification["to_email"] == EMAIL
+    assert "Verify your AdGenius AI email address" in verification["subject"]
+    verification_link = next(
+        link for link in verification["links"] if "/verify-email?token=" in link
+    )
+    verification_token = parse_qs(urlsplit(verification_link).query)["token"][0]
+    assert verification_token in verification["body"]
+
+    files = list((tmp_path / "outbox").glob("*.json"))
+    assert len(files) == 1
+    assert os.stat(files[0]).st_mode & 0o777 == 0o600
+    with SessionLocal() as db:
+        token_row = db.scalar(
+            select(AuthToken).where(AuthToken.token_hash == _sha256(verification_token))
+        )
+        assert token_row is not None
+        assert token_row.token_hash != verification_token
+
+    # The dev mailbox is not reachable through a non-local forwarded address.
+    remote = anon_client.get(
+        "/api/auth/dev/email-outbox",
+        params={"email": EMAIL},
+        headers={"x-forwarded-for": "203.0.113.10"},
+    )
+    assert remote.status_code == 404
+
+    verified = anon_client.post(
+        "/api/auth/verify-email", json={"token": verification_token}
+    )
+    assert verified.status_code == 200, verified.text
+    assert anon_client.get("/api/auth/me").json()["is_verified"] is True
+
+    forgot = anon_client.post("/api/auth/forgot-password", json={"email": EMAIL})
+    assert forgot.status_code == 200, forgot.text
+    assert forgot.json()["delivery_configured"] is True
+    assert forgot.json()["warning"] is None
+    outbox = anon_client.get("/api/auth/dev/email-outbox", params={"email": EMAIL})
+    messages = outbox.json()["messages"]
+    assert len(messages) == 2
+    reset_message = messages[0]
+    assert "Reset your AdGenius AI password" in reset_message["subject"]
+    reset_link = next(
+        link for link in reset_message["links"] if "/reset-password?token=" in link
+    )
+    reset_token = parse_qs(urlsplit(reset_link).query)["token"][0]
+
+    new_password = "LocalOutboxReset456"
+    reset = anon_client.post(
+        "/api/auth/reset-password",
+        json={
+            "token": reset_token,
+            "password": new_password,
+            "confirm_password": new_password,
+        },
+    )
+    assert reset.status_code == 200, reset.text
+    assert anon_client.get("/api/auth/me").status_code == 401
+    login = _login(anon_client, email=EMAIL, password=new_password)
+    assert login.status_code == 200, login.text
+
+
+def test_local_email_outbox_is_disabled_in_production(anon_client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "smtp_host", "")
+    monkeypatch.setattr(settings, "smtp_from_email", "")
+    monkeypatch.setattr(settings, "email_outbox_enabled", True)
+
+    config = anon_client.get("/api/auth/config").json()
+    assert settings.local_email_outbox_enabled is False
+    assert config["email_delivery_configured"] is False
+    assert config["email_delivery_mode"] == "none"
+    response = anon_client.get("/api/auth/dev/email-outbox", params={"email": EMAIL})
+    assert response.status_code == 404
 
 
 def test_email_verification_delivery_mock_single_use_and_expiry(

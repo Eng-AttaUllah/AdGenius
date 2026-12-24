@@ -106,7 +106,9 @@ All agents receive the configured `TextProvider` or `ImageProvider` created by
   occasion-led) respecting language and length caps (headline ≤70, secondary ≤90,
   description ≤220, tagline ≤60, CTA ≤30, caption ≤300 chars, hashtags normalized).
 - The copywriter runs synchronously during `POST /api/ads/generate`; the resulting variations
-  become queued ad rows.
+  become queued ad rows. If the request includes a validated `copy_override` (from the standalone
+  Copywriter page), the copywriter model is skipped and that single selected option is persisted
+  verbatim for one ad.
 
 ### 3.5 Image Generator
 Two-stage design keeps text crisp and respects real assets:
@@ -134,8 +136,10 @@ size changes, solid/gradient backgrounds and regenerations never lose the origin
 ## 4. Advertisement lifecycle
 
 ### Generation (`POST /api/ads/generate`)
-1. Validate project/profile, campaign fields, dimensions and variation count (1–5).
-2. Call copywriter synchronously; persist one `queued` Ad per variation.
+1. Validate project/profile, campaign fields, dimensions and variation count (1–5). A request
+   with `copy_override` must request exactly one variation and include a headline + CTA.
+2. Call copywriter synchronously unless `copy_override` is supplied; persist one `queued` Ad per
+   variation, preserving all selected copy fields (including caption and hashtags).
 3. Queue background jobs that generate each background and compose the final image.
 4. Return HTTP 202 with the queued ads. The UI polls the project and ad endpoints until all
    ads finish; failures show a retry/error state.
@@ -219,7 +223,8 @@ contrast.
 
 - `components/app-shell.tsx` — session guard/loading redirect, desktop sidebar, mobile drawer and backend health indicator.
 - `components/sidebar/use-health.ts` — bounded health check with an 8-second timeout, single in-flight request, visibility-aware polling and manual retry; connected state reflects API reachability separately from AI configuration.
-- `components/auth/` — root `AuthProvider`, responsive auth shell, Google availability button, auth error mapping and safe `next` handling.
+- `components/auth/` — root `AuthProvider`, responsive auth shell, Google availability button, development-only local email outbox panel, auth error mapping and safe `next` handling.
+- `lib/copy-handoff.ts` — session-scoped selected Copywriter copy handoff (keyed per project) consumed by Create Ads; cleared when used or when continuing without a selection.
 - `frontend/proxy.ts` — Next.js 16 optimistic protected-route cookie guard (redirects unauthenticated users to `/login?next=...`; backend remains source of truth).
 - `app/login`, `app/register`, `app/forgot-password`, `app/reset-password`, `app/verify-email` — public auth pages; `app/settings` — profile/avatar/name/username, read-only verified email, password, connected providers, sign out, plan/usage.
 - `lib/constants.ts` — enum values, format presets, style/objective metadata mirrored from

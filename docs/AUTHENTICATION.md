@@ -114,6 +114,16 @@ registered URI matches character-for-character (scheme, host, port, path, no tra
 Configure `SMTP_HOST`, `SMTP_FROM_EMAIL`, optional credentials and TLS/SSL variables. For a local
 test SMTP server such as Mailpit/MailHog, use its host/port and leave credentials blank.
 
+For local testing without any external SMTP server, set `EMAIL_OUTBOX_ENABLED=true` (and leave
+SMTP unset). Verification and password-reset emails are written as JSON files under
+`STORAGE_DIR/email_outbox` (override with `EMAIL_OUTBOX_DIR`), and the verify-email and
+forgot-password pages show a **Local email outbox** panel with the newest message and clickable
+local link. The backend endpoint `GET /api/auth/dev/email-outbox?email=...` only responds to
+loopback/local requests, only when the outbox is enabled, and returns 404 otherwise. The outbox
+is always disabled when `ENVIRONMENT=production` (or `VERCEL_ENV=production`); SMTP takes priority
+when both are configured. Raw tokens appear only in the captured local message/panel—not in
+application logs or database rows.
+
 - Verification links expire after 24 hours by default (`EMAIL_VERIFICATION_TTL_HOURS`).
 - Password reset links expire after 60 minutes by default (`PASSWORD_RESET_TTL_MINUTES`).
 - Only SHA-256 hashes of session and email/reset tokens are stored in the database. Raw tokens are
@@ -121,7 +131,7 @@ test SMTP server such as Mailpit/MailHog, use its host/port and leave credential
 - Tokens are single-use; issuing a new verification/reset token invalidates earlier unconsumed
   tokens of that type. Password reset revokes all active sessions.
 - `POST /api/auth/forgot-password` always returns the same generic message for known and unknown
-  emails. If `SMTP_HOST`/`SMTP_FROM_EMAIL` are missing, the response includes
+  emails. If neither SMTP nor the local development outbox is configured, the response includes
   `delivery_configured: false` and a warning, and the UI displays a missing-email-configuration
   notice. `resend-verification` behaves similarly. No email is reported as sent when it was not.
 - Password hashes use Argon2id (`argon2-cffi`) and are never logged or returned by APIs.

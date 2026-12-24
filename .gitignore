@@ -25,6 +25,7 @@ frontend/.env.*.local
 storage/uploads/
 storage/generated/
 storage/projects/
+storage/email_outbox/
 storage/*.db
 storage/*.db-*
 storage/*.sqlite*

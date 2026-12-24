@@ -289,6 +289,84 @@ def test_full_manual_generation_edit_export_and_version_flow(client, fake_text, 
     assert client.get(f"/api/projects/{project_id}").status_code == 404
 
 
+def test_selected_copywriter_copy_is_used_verbatim(client, fake_text, fake_image, logo_png, png_bytes):
+    project_id = _create_manual_project(client, logo_png, png_bytes())
+    selected_copy = {
+        "headline": "Selected Copywriter Headline",
+        "secondary_headline": "Kept exactly as chosen",
+        "description": "This copy was selected in Copywriter and should not be rewritten.",
+        "tagline": "Selected in studio",
+        "cta": "Reserve a table",
+        "caption": "Selected caption ready to paste. #Coffee",
+        "hashtags": ["#Coffee", "#LocalCafe", "#Brunch"],
+    }
+    calls_before = len(fake_text.calls)
+
+    response = client.post(
+        "/api/ads/generate",
+        json={
+            "project_id": project_id,
+            "ad_type": "Promotional Poster",
+            "platform": "Instagram",
+            "width": 1080,
+            "height": 1080,
+            "visual_style": "Modern",
+            "marketing_objective": "Brand awareness",
+            "target_audience": "Local coffee lovers",
+            "language": "English",
+            "number_of_variations": 1,
+            "copy_override": selected_copy,
+        },
+    )
+    assert response.status_code == 202, response.text
+    assert len(fake_text.calls) == calls_before
+    assert len(response.json()["ads"]) == 1
+    ad = response.json()["ads"][0]
+    assert ad["copy"] == selected_copy
+
+    completed = client.get(f"/api/ads/{ad['id']}").json()
+    assert completed["status"] == "completed", completed["error"]
+    assert completed["copy"] == selected_copy
+    assert fake_image.calls[-1]["width"] == 1080
+
+    # Selected copy is for one ad at a time; remove it to request multiple variations.
+    multiple = client.post(
+        "/api/ads/generate",
+        json={
+            "project_id": project_id,
+            "ad_type": "Promotional Poster",
+            "platform": "Instagram",
+            "width": 1080,
+            "height": 1080,
+            "visual_style": "Modern",
+            "marketing_objective": "Brand awareness",
+            "target_audience": "Local coffee lovers",
+            "language": "English",
+            "number_of_variations": 2,
+            "copy_override": selected_copy,
+        },
+    )
+    assert multiple.status_code == 422
+    assert len(client.get(f"/api/projects/{project_id}").json()["ads"]) == 1
+
+    blank = client.post(
+        "/api/ads/generate",
+        json={
+            "project_id": project_id,
+            "ad_type": "Promotional Poster",
+            "platform": "Instagram",
+            "width": 1080,
+            "height": 1080,
+            "visual_style": "Modern",
+            "marketing_objective": "Brand awareness",
+            "language": "English",
+            "number_of_variations": 1,
+            "copy_override": {**selected_copy, "headline": "   "},
+        },
+    )
+    assert blank.status_code == 422
+
+
 def test_image_generation_failure_is_reported_and_can_be_retried(client, fake_text, fake_image, logo_png, png_bytes):
     project_id = _create_manual_project(client, logo_png, png_bytes())
     fake_image.fail = True

@@ -13,6 +13,7 @@ import type {
   ChangePasswordPayload,
   CopyVariationsResponse,
   CreateProfilePayload,
+  DevOutboxResponse,
   FavoritesResponse,
   FeedbackPayload,
   FeedbackReceipt,
@@ -227,6 +228,11 @@ export const api = {
       "/api/auth/resend-verification",
       json("POST", email ? { email } : {}),
     );
+  },
+
+  getDevEmailOutbox(email: string): Promise<DevOutboxResponse> {
+    const params = new URLSearchParams({ email });
+    return request<DevOutboxResponse>(`/api/auth/dev/email-outbox?${params.toString()}`);
   },
 
   changePassword(payload: ChangePasswordPayload): Promise<{ message: string }> {

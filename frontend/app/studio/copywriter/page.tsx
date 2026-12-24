@@ -11,6 +11,7 @@ import {
   Wand2,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/app-shell";
@@ -35,7 +36,8 @@ import {
   PLATFORMS,
   VISUAL_STYLES,
 } from "@/lib/constants";
-import { asString } from "@/lib/utils";
+import { clearCopyHandoff, saveCopyHandoff } from "@/lib/copy-handoff";
+import { asString, cn } from "@/lib/utils";
 import { ApiError, api, errorHint } from "@/services/api";
 import type { AdCopy, AdGeneratePayload, BusinessProfile, CopyVariationsResponse } from "@/types";
 
@@ -107,6 +109,7 @@ async function writeToClipboard(text: string): Promise<void> {
 }
 
 export default function CopywriterPage() {
+  const router = useRouter();
   const {
     projects,
     loadingList,
@@ -130,6 +133,7 @@ export default function CopywriterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<CopyVariationsResponse | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
 
@@ -145,6 +149,7 @@ export default function CopywriterPage() {
     const firstPlatform = project.ads[0]?.platform;
     setPlatform(firstPlatform && (PLATFORMS as readonly string[]).includes(firstPlatform) ? firstPlatform : "Instagram");
     setResult(null);
+    setSelectedIndex(null);
     setSubmitError(null);
     setCopyError(null);
   }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,6 +182,7 @@ export default function CopywriterPage() {
     try {
       const response = await api.generateCopy(payload);
       setResult(response);
+      setSelectedIndex(null);
     } catch (err) {
       setSubmitError(
         err instanceof ApiError ? err : new ApiError("We couldn't write copy right now. Please try again.", "ERROR", 0),
@@ -194,6 +200,37 @@ export default function CopywriterPage() {
     } catch {
       setCopyError("Your browser blocked clipboard access. Select the text above and copy it manually.");
     }
+  };
+
+  const selectedVariation =
+    result && selectedIndex !== null ? result.variations[selectedIndex] ?? null : null;
+
+  const handleContinueToAds = () => {
+    if (!project) return;
+    if (selectedVariation) {
+      const saved = saveCopyHandoff(project.id, {
+        copy: selectedVariation,
+        context: {
+          ad_type: adType,
+          platform,
+          visual_style: visualStyle,
+          marketing_objective: objective,
+          target_audience: audience.trim(),
+          language,
+        },
+      });
+      if (!saved) {
+        setCopyError(
+          "Your browser blocked temporary storage. Copy the selected text and use it in the ad editor after generation.",
+        );
+        return;
+      }
+    } else {
+      // Continuing without a selected option intentionally asks Create Ads to
+      // write fresh copy instead of reusing an older handoff.
+      clearCopyHandoff(project.id);
+    }
+    router.push(`/projects/${project.id}/generate`);
   };
 
   const profile = project?.profile || null;
@@ -473,14 +510,20 @@ export default function CopywriterPage() {
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
                       {result.variations.length} {result.variations.length === 1 ? "option" : "options"} written for{" "}
-                      {profile?.business_name || "your business"}.
+                      {profile?.business_name || "your business"}.{" "}
+                      {selectedVariation
+                        ? "Your selected option will be used as-is in Create Ads."
+                        : "Select an option below to keep it when you continue to Create Ads."}
                     </p>
                   </div>
                   {project ? (
-                    <Link href={`/projects/${project.id}/generate`} className={buttonClass("primary", "md", "shrink-0")}>
-                      Continue to Create Ads
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
+                    <Button
+                      onClick={handleContinueToAds}
+                      rightIcon={ArrowRight}
+                      className="shrink-0"
+                    >
+                      {selectedVariation ? "Continue with selected copy" : "Continue to Create Ads"}
+                    </Button>
                   ) : null}
                 </div>
 
@@ -490,18 +533,40 @@ export default function CopywriterPage() {
                   {result.variations.map((variation, index) => {
                     const key = `variation-${index}`;
                     const copied = copiedKey === key;
+                    const selected = selectedIndex === index;
                     return (
-                      <Card as="article" key={key} className="flex flex-col p-6">
-                        <div className="flex items-center justify-between gap-3">
-                          <Badge tone="blue">Option {index + 1}</Badge>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => void handleCopy(variation, key)}
-                            leftIcon={copied ? Check : Copy}
-                          >
-                            {copied ? "Copied" : "Copy text"}
-                          </Button>
+                      <Card
+                        as="article"
+                        key={key}
+                        className={cn(
+                          "flex flex-col p-6 transition",
+                          selected ? "border-brand-400 ring-2 ring-brand-500/20" : "",
+                        )}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Badge tone="blue">Option {index + 1}</Badge>
+                            {selected ? <Badge tone="green">Selected for Create Ads</Badge> : null}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              variant={selected ? "primary" : "secondary"}
+                              size="sm"
+                              aria-pressed={selected}
+                              onClick={() => setSelectedIndex(selected ? null : index)}
+                              leftIcon={selected ? Check : undefined}
+                            >
+                              {selected ? "Using this copy" : "Use this copy"}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => void handleCopy(variation, key)}
+                              leftIcon={copied ? Check : Copy}
+                            >
+                              {copied ? "Copied" : "Copy text"}
+                            </Button>
+                          </div>
                         </div>
 
                         <h3 className="mt-4 font-display text-xl font-extrabold leading-snug text-slate-900">

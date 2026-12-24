@@ -110,20 +110,25 @@ def generate_ads(
         )
     strategy = _ensure_strategy(db, project, profile)
 
-    try:
-        variations = AdCopywriterAgent().generate_variations(
-            profile_as_dict(profile),
-            strategy,
-            ad_type=payload.ad_type,
-            platform=payload.platform,
-            visual_style=payload.visual_style,
-            marketing_objective=payload.marketing_objective,
-            target_audience=payload.target_audience or ", ".join(profile.target_audience or []),
-            language=payload.language,
-            count=payload.number_of_variations,
-        )
-    except ValueError as exc:
-        raise AIProviderError(str(exc)) from exc
+    if payload.copy_override is not None:
+        # The user picked this option in Copywriter; keep it verbatim instead of
+        # asking the copy model to rewrite it for the ad.
+        variations = [payload.copy_override.model_dump()]
+    else:
+        try:
+            variations = AdCopywriterAgent().generate_variations(
+                profile_as_dict(profile),
+                strategy,
+                ad_type=payload.ad_type,
+                platform=payload.platform,
+                visual_style=payload.visual_style,
+                marketing_objective=payload.marketing_objective,
+                target_audience=payload.target_audience or ", ".join(profile.target_audience or []),
+                language=payload.language,
+                count=payload.number_of_variations,
+            )
+        except ValueError as exc:
+            raise AIProviderError(str(exc)) from exc
 
     assets = list(project.assets)
     has_logo = any(asset.kind == "logo" for asset in assets)

@@ -412,6 +412,7 @@ function SettingsContent() {
   const plan = account?.plan;
   const googleConfigured = config?.google_oauth_configured === true;
   const emailDeliveryConfigured = config?.email_delivery_configured === true;
+  const localEmailOutbox = config?.email_delivery_mode === "outbox";
   const profileImage = account?.profile_image || user?.profile_image || "";
   const emailVerified = account?.is_verified ?? user?.is_verified ?? false;
   const googleLinked = account?.google_linked ?? user?.google_linked ?? false;
@@ -696,7 +697,13 @@ function SettingsContent() {
               {resendResult ? (
                 <Alert
                   tone={resendResult.delivery_configured ? "success" : "warning"}
-                  title={resendResult.delivery_configured ? "Verification email sent" : "Email delivery isn't configured"}
+                  title={
+                    resendResult.delivery_configured
+                      ? localEmailOutbox
+                        ? "Local email captured"
+                        : "Verification email sent"
+                      : "Email delivery isn't configured"
+                  }
                 >
                   <p>{resendResult.message}</p>
                   {!resendResult.delivery_configured && resendResult.warning ? (
@@ -1030,7 +1037,12 @@ function SettingsContent() {
                   <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
                     Signed in as {account.email}. Signing out ends this session on this browser.
                   </p>
-                  {config && !emailDeliveryConfigured ? (
+                  {config && localEmailOutbox ? (
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Local development outbox is active, so verification and reset emails are captured locally
+                      instead of sent through SMTP.
+                    </p>
+                  ) : config && !emailDeliveryConfigured ? (
                     <p className="mt-1 text-xs leading-relaxed text-amber-700">
                       Email delivery isn&apos;t configured on this server yet, so verification and reset emails
                       can&apos;t be sent until SMTP settings are added.

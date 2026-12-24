@@ -8,6 +8,7 @@ import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { useAuth } from "@/components/auth/auth-context";
 import { authErrorMessage, safeNextPath } from "@/components/auth/auth-messages";
+import { LocalEmailOutbox } from "@/components/auth/local-email-outbox";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { ApiError, api } from "@/services/api";
 import type { ResendVerificationResponse } from "@/types";
@@ -27,39 +28,34 @@ function VerifyEmailContent() {
   const [resending, setResending] = useState(false);
   const [resendResult, setResendResult] = useState<ResendVerificationResponse | null>(null);
   const [resendError, setResendError] = useState<string | null>(null);
-  const autoStarted = useRef(false);
+  const startedToken = useRef<string | null>(null);
 
   useEffect(() => {
     if (user?.email) setEmail(user.email);
   }, [user?.email]);
 
   useEffect(() => {
-    if (!queryToken || autoStarted.current) return;
-    autoStarted.current = true;
-    let active = true;
+    if (!queryToken || startedToken.current === queryToken) return;
+    startedToken.current = queryToken;
+    setVerifying(true);
     void (async () => {
       try {
         const response = await api.verifyEmail(queryToken);
-        if (!active) return;
         setVerified(true);
         setVerifyError(null);
         setResendResult({ message: response.message, delivery_configured: true, warning: null });
-        if (user) void refreshUser();
+        void refreshUser();
       } catch (err) {
-        if (!active) return;
         setVerifyError(
           err instanceof ApiError
             ? authErrorMessage(err.code) || err.message
             : "We couldn't verify this email link. Please try again.",
         );
       } finally {
-        if (active) setVerifying(false);
+        setVerifying(false);
       }
     })();
-    return () => {
-      active = false;
-    };
-  }, [queryToken, user, refreshUser]);
+  }, [queryToken, refreshUser]);
 
   const handleVerify = async (event: FormEvent) => {
     event.preventDefault();
@@ -109,6 +105,7 @@ function VerifyEmailContent() {
   };
 
   const deliveryConfigured = config?.email_delivery_configured === true;
+  const localOutbox = config?.email_delivery_mode === "outbox";
   const emailMissingConfig = config !== null && !deliveryConfigured;
 
   return (
@@ -159,7 +156,11 @@ function VerifyEmailContent() {
                   <MailCheck className="h-6 w-6" aria-hidden="true" />
                 </span>
                 <h2 className="mt-4 font-display text-xl font-bold text-slate-900">
-                  {emailMissingConfig ? "Your account is ready" : "Check your inbox"}
+                  {emailMissingConfig
+                    ? "Your account is ready"
+                    : localOutbox
+                      ? "Local verification email ready"
+                      : "Check your inbox"}
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
                   {emailMissingConfig ? (
@@ -172,6 +173,16 @@ function VerifyEmailContent() {
                       ) : null}
                       . Email delivery isn&apos;t configured yet, so you can continue to your
                       dashboard now and verify later.
+                    </>
+                  ) : localOutbox ? (
+                    <>
+                      We created your account and captured the verification email
+                      {email ? (
+                        <>
+                          {" "}for <span className="font-semibold text-slate-800">{email}</span>
+                        </>
+                      ) : null}{" "}
+                      in the local outbox below. Open the local link to verify your address.
                     </>
                   ) : (
                     <>
@@ -208,6 +219,14 @@ function VerifyEmailContent() {
                   </Link>
                 )}
               </Card>
+            ) : null}
+
+            {localOutbox ? (
+              <LocalEmailOutbox
+                email={email}
+                kind="verification"
+                refreshKey={resendResult?.message || ""}
+              />
             ) : null}
 
             <Card className="p-6 sm:p-7">
@@ -298,7 +317,13 @@ function VerifyEmailContent() {
                 {resendResult ? (
                   <Alert
                     tone={resendResult.delivery_configured ? "success" : "warning"}
-                    title={resendResult.delivery_configured ? "Email sent" : "Email delivery isn't configured"}
+                    title={
+                      resendResult.delivery_configured
+                        ? localOutbox
+                          ? "Local email captured"
+                          : "Email sent"
+                        : "Email delivery isn't configured"
+                    }
                     className="mt-4"
                   >
                     <p>{resendResult.message}</p>
