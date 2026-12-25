@@ -333,10 +333,11 @@ environment. Frontend-only values belong in the frontend process environment or
 | `OPENAI_BASE_URL` | *(empty)* | Optional OpenAI-compatible base URL (proxy/gateway). Leave blank for OpenAI. |
 | `DATABASE_URL` | `sqlite:///./database/adgenius.db` | SQLAlchemy URL. Relative SQLite paths resolve from `backend/` locally. Production must use an absolute persistent path such as `sqlite:////var/data/adgenius.db`. |
 | `DATABASE_ALLOW_CREATE` | `false` in production | Temporarily allow creating a missing production SQLite database for one-time bootstrap. Remove after the database exists. |
+| `DATABASE_ALLOW_EPHEMERAL` | `false` | Explicit temporary opt-in for volatile `/tmp` SQLite in production on hosts without persistent storage. Data is lost on cold starts/redeploys. |
 | `DATABASE_BACKUP_DIR` | `backups/` beside the database file | Directory for timestamped SQLite backups. On the persistent disk use e.g. `/var/data/backups`. |
 | `STORAGE_DIR` | `storage` | Root for uploads and generated media. Locally relative to the repo root; production should use the persistent disk, e.g. `/var/data/storage`. |
 | `FRONTEND_URL` | `http://localhost:3000` | Public frontend origin used for email links, OAuth redirects, CORS/CSRF checks and post-login redirects. Set to `https://adgenius-blond.vercel.app` in production (no trailing slash). |
-| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`). Never exposed to the browser. Set it in Vercel Production to the external persistent backend URL. |
+| `BACKEND_URL` | `http://localhost:8000` | Runtime backend URL for the Next.js Route Handler proxy (`/api/*`, `/media/*`). Never exposed to the browser. A Vercel Service binding injects `BACKEND_SERVICE_URL`, which takes precedence. |
 | `SESSION_SECRET` | *(empty)* | HMAC key for signed OAuth state cookies. Required in production; generate a long random value. |
 | `GOOGLE_CLIENT_ID` | *(empty)* | Google Cloud OAuth 2.0 Web client ID. Leave blank to disable Google sign-in with a clear UI note. |
 | `GOOGLE_CLIENT_SECRET` | *(empty)* | Google OAuth client secret (backend only; never expose to the browser). |

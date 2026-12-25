@@ -4,9 +4,10 @@ import type { NextRequest } from "next/server";
  * Server-side proxy used by the Next.js Route Handlers under `app/api` and
  * `app/media`.
  *
- * `BACKEND_URL` is read from the runtime environment on every request so that
- * Vercel Service bindings work without being needed at build time. Locally it
- * falls back to the FastAPI development server.
+ * `BACKEND_SERVICE_URL` is injected by the Vercel Service binding at runtime;
+ * `BACKEND_URL` remains supported for local/manual deployments. The value is
+ * read on every request so it is not needed at build time. Locally it falls
+ * back to the FastAPI development server.
  */
 const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000";
 const HEALTH_TIMEOUT_MS = 8_000;
@@ -41,10 +42,12 @@ const RESPONSE_HEADERS_TO_STRIP = new Set([
 ]);
 
 function backendBaseUrl(): string {
-  const configured = process.env.BACKEND_URL?.trim();
+  const configured =
+    process.env.BACKEND_SERVICE_URL?.trim() ||
+    process.env.BACKEND_URL?.trim();
   if (!configured) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("BACKEND_URL is not configured.");
+      throw new Error("BACKEND_SERVICE_URL or BACKEND_URL is not configured.");
     }
     return DEFAULT_BACKEND_URL;
   }
@@ -53,10 +56,10 @@ function backendBaseUrl(): string {
   try {
     parsed = new URL(configured);
   } catch {
-    throw new Error("BACKEND_URL must be an absolute URL.");
+    throw new Error("Backend service URL must be an absolute URL.");
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("BACKEND_URL must use http or https.");
+    throw new Error("Backend service URL must use http or https.");
   }
   return configured.replace(/\/+$/, "");
 }
@@ -66,7 +69,7 @@ export async function proxyToBackend(request: NextRequest): Promise<Response> {
   try {
     target = `${backendBaseUrl()}${request.nextUrl.pathname}${request.nextUrl.search}`;
   } catch (error) {
-    console.error("Invalid BACKEND_URL configuration", error);
+    console.error("Invalid backend service URL configuration", error);
     return Response.json(
       {
         detail: {

@@ -268,6 +268,32 @@ def test_production_rejects_ephemeral_sqlite_database(tmp_path, monkeypatch):
         test_engine.dispose()
 
 
+def test_production_allows_ephemeral_sqlite_with_explicit_opt_in(tmp_path, monkeypatch):
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    database_file = tmp_path / "adgenius.db"
+    prod_settings = Settings(
+        _env_file=None,
+        environment="production",
+        database_url=f"sqlite:///{database_file}",
+        database_allow_create=False,
+        database_allow_ephemeral=True,
+        storage_dir=str(tmp_path / "storage"),
+    )
+    test_engine = create_database_engine(prod_settings.database_uri)
+    monkeypatch.setattr(db_session, "settings", prod_settings)
+    monkeypatch.setattr(db_session, "engine", test_engine)
+    try:
+        db_session.init_db()
+        assert database_file.exists()
+        with test_engine.connect() as connection:
+            tables = set(inspect(test_engine).get_table_names())
+            assert "users" in tables
+            assert connection.exec_driver_sql("SELECT 1").scalar_one() == 1
+    finally:
+        test_engine.dispose()
+
+
 def test_production_requires_absolute_sqlite_url(tmp_path, monkeypatch):
     monkeypatch.delenv("VERCEL_ENV", raising=False)
     monkeypatch.delenv("VERCEL", raising=False)

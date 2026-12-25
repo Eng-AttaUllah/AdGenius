@@ -19,7 +19,7 @@
           "type": "service",
           "service": "backend",
           "format": "url",
-          "env": "BACKEND_URL"
+          "env": "BACKEND_SERVICE_URL"
         }
       ]
     }

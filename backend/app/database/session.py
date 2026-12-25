@@ -207,29 +207,38 @@ def _validate_production_sqlite_database() -> None:
     if not is_sqlite_database() or not settings.is_production:
         return
 
-    raw_url = (settings.database_url or "").strip()
-    if not raw_url.startswith("sqlite:////"):
-        raise DatabaseSafetyError(
-            "Production SQLite requires an absolute persistent DATABASE_URL "
-            "such as sqlite:////var/data/adgenius.db."
-        )
-
     database_file = settings.database_file_path
     if database_file is None:
         raise DatabaseSafetyError(
             "Production SQLite must use a file-backed DATABASE_URL, not :memory:."
         )
-    if is_ephemeral_sqlite_path(database_file):
+
+    ephemeral = is_ephemeral_sqlite_path(database_file)
+    allow_ephemeral = bool(settings.database_allow_ephemeral) and ephemeral
+    raw_url = (settings.database_url or "").strip()
+    if not raw_url.startswith("sqlite:////") and not allow_ephemeral:
         raise DatabaseSafetyError(
-            "Refusing to use ephemeral SQLite path in production: "
-            f"{database_file}. Mount a persistent disk and point DATABASE_URL at it."
+            "Production SQLite requires an absolute persistent DATABASE_URL "
+            "such as sqlite:////var/data/adgenius.db."
+        )
+    if ephemeral:
+        if not allow_ephemeral:
+            raise DatabaseSafetyError(
+                "Refusing to use ephemeral SQLite path in production: "
+                f"{database_file}. Mount a persistent disk and point DATABASE_URL at it."
+            )
+        logger.warning(
+            "Using ephemeral production SQLite at %s because "
+            "DATABASE_ALLOW_EPHEMERAL=true. Accounts, sessions and uploads will be lost "
+            "on cold starts and redeploys.",
+            database_file,
         )
     if database_file.exists() and not database_file.is_file():
         raise DatabaseSafetyError(
             f"Production SQLite path is not a file: {database_file}"
         )
     if not database_file.exists():
-        if not settings.database_allow_create_effective:
+        if not settings.database_allow_create_effective and not allow_ephemeral:
             raise DatabaseSafetyError(
                 "Refusing to start: production SQLite database file does not exist at "
                 f"{database_file}. Restore a backup or set DATABASE_ALLOW_CREATE=true "
@@ -237,7 +246,8 @@ def _validate_production_sqlite_database() -> None:
             )
         logger.warning(
             "Creating a new empty production SQLite database at %s because "
-            "DATABASE_ALLOW_CREATE=true. Disable that flag after bootstrap.",
+            "DATABASE_ALLOW_CREATE=true or DATABASE_ALLOW_EPHEMERAL=true. Disable "
+            "the temporary flag when persistent storage is configured.",
             database_file,
         )
 

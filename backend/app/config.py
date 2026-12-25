@@ -91,6 +91,9 @@ class Settings(BaseSettings):
     # Production SQLite must point at an existing persistent file. Set to true
     # only for the one-time initial bootstrap of a brand-new empty database.
     database_allow_create: bool | None = None
+    # Explicit temporary override for deployments without persistent storage.
+    # Data stored on ephemeral storage is lost on cold starts/redeploys.
+    database_allow_ephemeral: bool = False
     database_backup_dir: str = ""
     storage_dir: str = ""
 
